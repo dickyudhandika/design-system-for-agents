@@ -5,3 +5,18 @@ __pycache__/
 *.pyc
 # names your projects, so it never leaves this machine
 library/usage.md
+
+# Secrets (keep the example)
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Agent/tool state — local only
+.pi/
+.hermes/
+
+# Claude Code personal settings (the rest of .claude/ is committed)
+.claude/settings.local.json

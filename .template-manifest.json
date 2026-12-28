@@ -1,0 +1,41 @@
+{
+  "repository": "dickyudhandika/lockedin-project-structure",
+  "version": "1.2.0",
+  "released": "2026-12-26",
+  "summary": "Every task in TASKS.md starts in a fresh agent: delegate_task in T3 Code, sub-agents elsewhere. A new milestone ends with a ready-to-paste /goal command.",
+  "migration": "docs/6-template-updates.md#migration-120--fresh-agent-per-task",
+  "paths": {
+    "replace": [
+      ".claude/skills/update-template/SKILL.md",
+      ".template-manifest.json",
+      "docs/6-template-updates.md",
+      "docs/9-archive/tasks/README.md"
+    ],
+    "merge": [
+      ".claude/skills/change-direction/SKILL.md",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/README.md",
+      "docs/1-ideas/README.md",
+      "docs/2-plans/_template.md",
+      "docs/5-review.md"
+    ],
+    "migrate": [
+      "TASKS.md",
+      "SETUP.md",
+      ".template-upstream.json",
+      "docs/9-archive/tasks/001.md"
+    ],
+    "never": [
+      "README.md",
+      "ADOPTION.md",
+      "docs/0-strategy.md",
+      "docs/3-features.md",
+      "docs/3-features/**",
+      "docs/1-ideas/**",
+      "docs/2-plans/**",
+      "docs/4-contract-requests.md",
+      "src/**"
+    ]
+  }
+}
