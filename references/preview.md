@@ -25,8 +25,8 @@ Sections, in order:
    then **Palette** (extra tone colors) and **Project** (colors the overlay
    adds). Text and action colors carry a WCAG contrast badge. Click the copy icon to copy a
    value.
-4. **Typography**: one specimen per font family, then all 16 scale steps
-   rendered at real size. Each row copies its full CSS font shorthand.
+4. **Typography**: one font specimen per group (titles, labels, paragraphs), then all 16
+   scale steps rendered at real size. Each row copies its full CSS font shorthand.
 5. **Spacing**, **Radius** (each step drawn as one stroked corner), **Elevation** (shadow tokens and motion tokens from
    the tone's prose tables; hover a motion row to play it). Every value has a
    copy button.
@@ -40,11 +40,43 @@ Sections, in order:
    x default/hover/focus/disabled, Input, Field, Fieldset, Form, Select open and
    closed, RadioGroup, Card, Badge, Tabs, Modal, Table, Sidebar). With a project
    type, cards are filtered by `component-matrix.md`; a "Show all" chip reveals
-   the rest. Contracts in the overlay's `exclude_components` are hidden entirely.
+   the rest. Each card keeps only its title and demo; labels sit with the examples
+   they describe. Contracts in the overlay's `exclude_components` are hidden entirely.
 8. **Contracts**: every contract's status — enforced, specimen, excluded, grown,
    or not used by this project type — with the specimen that replaces it when
    one declares `contract:`.
 9. **Tokens**: the resolved frontmatter, collapsible, with a copy-all button.
+
+**Props panel** (right side; `scripts/preview-props.js` and `.css`, inlined at build):
+- Edits any token live: colors (picker, hex, contrast), fonts and all type steps
+  (size, weight, line height, letter spacing), spacing, radius, shadows, motion,
+  and every prop of the 13 components.
+- Always open; there is no toggle. Areas that cannot be edited (the Overview color
+  strip, Principles, Tokens) carry a "Preview only" tag.
+- Click an item on the page to select it, or use the dropdown. The panel follows
+  scrolling until the user starts editing. By keyboard, each group of items is one
+  tab stop: arrows move inside it, Enter jumps to the item's control. Component
+  cards are reached through the dropdown.
+- Titles, labels and paragraphs each have their own font field, even when they
+  start on the same font. Single steps have no font field, on purpose. A group
+  that already mixes fonts in the overlay shows one field per font.
+- The color picker is part of the panel, not the browser's popup. It stays open
+  until Done, Esc, its swatch, or another picker; scrolling the page keeps it open.
+- Links stay live: `{{rounded.md}}` is emitted as `var(--radius-md)`, so changing a
+  step moves every component linked to it. A component's radius can be re-linked
+  or set to a custom value.
+- Edits are never written to disk. They persist in `localStorage` per file, with
+  undo, reset per prop, and reset all. **Copy changes** exports overlay YAML (plus
+  tables for shadow and motion) for the agent to apply; see SKILL.md. After a
+  rebuild, applied edits equal the built values and drop out of the list. An edit
+  whose underlying project value changed since is dropped too.
+- Typed colors are saved as hex or rgba so contrast can be checked. `resolve.py`
+  reads hex, `rgb()` and `oklch()`, and warns "not checked" for anything else. Overlay shadow
+  and motion rows replace the tone's rows in `DESIGN.md`.
+- Dark print: colors export under `colors.dark`; everything else is shared.
+- Props the preview does not draw sit under "No visible effect here".
+- The panel uses fixed styles, not tokens, so no edit can break it.
+- `toCss()` in the JS mirrors `tone_vars()` in the Python; change them together.
 
 Features:
 - **Sidebar** with grouped navigation in three levels: an uppercase group label
@@ -75,7 +107,7 @@ Features:
   it off.
 
 Rules:
-- Writes only `.ds4a/preview.html`. Never `src/`, never `scripts/` in the project.
+- The build writes only `.ds4a/preview.html`. Never `src/`, never `scripts/` in the project.
 - Open it for the user at the end of `/ds4a init`.
 - If a dev server already serves an in-framework `/design-system` route, prefer
   that URL.

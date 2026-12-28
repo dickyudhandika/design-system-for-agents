@@ -80,6 +80,7 @@ The old `detect`, `resolve`, `preview`, `status`, `blend`, `specimens`, and `mer
 - **Foundations:** principles from the tone's Overview, color with WCAG contrast badges, type specimens and the full scale, spacing, radius, shadows, motion.
 - **Project specimens:** the components this project *actually* has, captured as static markup in `.ds4a/specimens/` and rendered above the core contracts. Each carries its source file and capture date; `diff` flags drift. Switching tone re-skins them because they use the same tokens.
 - **Components:** all 13 core contracts with live states (hover, focus, error, disabled, open, selected). Filtered by project type, with "Show all"; contracts the overlay excludes are hidden.
+- **Props panel:** edit color, type, spacing, radius, shadows, motion and each component's props on the right and see the page change live. Click anything to select it. **Copy changes** gives you a message to paste to your agent, which writes it to `.ds4a/project.md`.
 - **Contracts:** a status matrix — enforced, specimen, excluded, grown, or not used by this project type — so it is obvious what the agent is told to build and what the project replaced.
 - **Copy-on-click:** every color, type shorthand, spacing step, radius, shadow and motion value has a ⧉ button.
 - **Tone switcher:** every tone in `library/tones/` is built into the page. Compare "this project" (tone + overlay) against the raw tones; components re-shape, not just recolor.
@@ -154,6 +155,7 @@ Without a skill runner: `python3 scripts/resolve.py --tone neutral --stdout > DE
 | `scripts/blend.py` | Hand-written `DESIGN.md` → overlay, verified against code; `--adopt` regenerates in place |
 | `scripts/specimens.py` | `scan` candidates; `add`/`remove` captured components and register them |
 | `scripts/apply.py` | Resolved tokens → one generated CSS file or Tailwind `@theme`; `--check` drift |
+| `scripts/preview-props.js`, `.css` | The preview's Props panel, inlined at build |
 | `scripts/oklch-to-hex.py` | shadcn oklch → hex |
 | `references/` | detection, blend, specimens, apply, review prompt, matrix, core benchmark, pitfalls |
 | `templates/project-overlay.md` | Starting overlay |
