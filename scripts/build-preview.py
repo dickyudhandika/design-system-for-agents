@@ -7,7 +7,9 @@ specimens and scale, spacing, radius, elevation and motion, all 13 core contract
 with their states, and the raw resolved tokens. Sticky nav, search, and a tone
 switcher: every library tone is resolved at build time and emitted as CSS
 variables under [data-tone], so the whole page re-skins. Components are styled
-only through --c-<component>-<key> variables. Nothing is written outside .ds4a/.
+only through --c-<component>-<key> variables. A Props panel (preview-props.js/.css)
+edits those variables live and copies the changes out as overlay YAML. Nothing is
+written outside .ds4a/.
 
 Usage:
   python3 scripts/build-preview.py --project . [--tone NAME] [--type TYPE] [--out FILE]
@@ -15,11 +17,13 @@ Standard library only.
 """
 import argparse
 import html
+import json
 import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 import resolve as R  # noqa: E402
 
 SYSTEM_FONTS = {"system-ui", "-apple-system", "blinkmacsystemfont", "sans-serif", "serif", "monospace",
@@ -35,7 +39,23 @@ AGAINST = {"foreground": ("background", 4.5), "secondary": ("background", 4.5),
            "destructive": ("background", 4.5), "primary-foreground": ("primary", 4.5)}
 TYPE_SAMPLES = {"title": "Design is how it works", "label": "Save changes",
                 "paragraph": "Good interfaces are quiet. They let the content lead."}
-TYPE_GROUPS = {"title": "Titles", "label": "Labels", "paragraph": "Paragraphs"}
+TYPE_GROUPS = {"title": "Titles", "label": "Labels", "paragraph": "Paragraphs", "code": "Code"}
+
+# Shared colors each demo draws with; the Props panel lists them under the component's own props.
+COMP_COLORS = {"button": ["primary", "primary-foreground", "muted", "foreground", "destructive"],
+               "input": ["foreground", "background", "muted-foreground", "border", "destructive", "primary"],
+               "field": ["foreground", "destructive"], "fieldset": ["foreground"],
+               "form": ["primary", "primary-foreground", "foreground"],
+               "select": ["foreground", "background", "muted", "primary"],
+               "radio-group": ["primary", "muted-foreground", "border"],
+               "card": ["background", "border", "muted", "muted-foreground"],
+               "badge": ["primary", "primary-foreground", "muted", "destructive"],
+               "tabs": ["foreground", "muted-foreground"],
+               "modal": ["background", "foreground", "muted-foreground", "destructive"],
+               "table": ["foreground", "border", "primary"],
+               "sidebar": ["foreground", "background", "muted", "muted-foreground", "primary"]}
+REF = re.compile(r"\{\{\s*(rounded|spacing|colors)\.([\w-]+)\s*\}\}")
+REF_VAR = {"rounded": "radius", "spacing": "space", "colors": "color"}
 
 esc = html.escape
 
@@ -61,6 +81,10 @@ def first_family(stack):
     return stack.split(",")[0].strip().strip("\"'")
 
 
+def slug(s):
+    return re.sub(r"[^\w-]", "-", s)
+
+
 def css_safe(s):
     return re.sub(r"[;{}<]", "", s)
 
@@ -81,8 +105,17 @@ def prose_table(text, heading):
 
 # ───────────────────────── per-tone data ─────────────────────────
 
-def make_entry(lib, key, label, tone, overlay, ptype, overlay_colors=()):
+def make_entry(lib, key, label, tone, overlay, ptype, overlay_colors=(), print_=None):
     doc, info = R.resolve(lib, tone, overlay, ptype)
+    dark_keys = []
+    if print_ == "dark":
+        # The dark print is the light colors with `colors.dark.*` laid over them.
+        tree = dict(info["tree"])
+        dark_keys = [k for k, _, _ in leaves(tree["colors"].get("dark"))]
+        light = tree.get("colors") or {}
+        tree["colors"] = {**{k: v for k, v in light.items() if isinstance(v, R.Leaf)},
+                          **{k: v for k, v in (light.get("dark") or {}).items() if isinstance(v, R.Leaf)}}
+        info = {**info, "tree": tree}
     # Shadow and motion values live in prose tables, not frontmatter; an overlay table wins.
     texts = [(lib / "tones" / f"{tone}.md").read_text(encoding="utf-8")]
     if overlay:
@@ -91,9 +124,36 @@ def make_entry(lib, key, label, tone, overlay, ptype, overlay_colors=()):
     for t in texts:
         shadows.update(prose_table(t, "Shadow tokens"))
         motion.update(prose_table(t, "Motion tokens"))
-    return {"key": key, "label": label, "tone": tone, "tree": info["tree"], "doc": doc,
+    return {"key": key, "label": label, "tone": tone, "tree": info["tree"], "raw": info["raw"], "dark_keys": dark_keys, "doc": doc,
             "layers": info["layers"], "shadows": shadows, "motion": motion,
             "project_colors": set(overlay_colors), "overlay": bool(overlay)}
+
+
+def comp_props(e, comp):
+    """[(key, value)] for one component, keeping {{rounded|spacing|colors.*}} refs so edits cascade."""
+    raw = e["raw"].get("components", {}).get(comp) or {}
+    out = []
+    for k, v, _ in leaves(e["tree"].get("components", {}).get(comp)):
+        if v.startswith("["):
+            continue  # variant lists are docs, not values
+        r = R.unquote(raw[k].value) if isinstance(raw.get(k), R.Leaf) else v
+        out.append((k, r if "{{" in r and "{{" not in REF.sub("", r) else v))
+    return out
+
+
+def families(e):
+    """[(key, stack, step names)]: one font per type group (title, label, paragraph, ...), emitted as
+    --ff-<key>. A group whose steps already use several stacks gets one entry per stack (title, title-2)."""
+    fams = {}
+    for n, spec in type_steps(e["tree"]):
+        group = n.split("-")[0]
+        fams.setdefault(group, {}).setdefault(spec.get("fontFamily", "system-ui"), []).append(n)
+    return [(slug(g) + (f"-{i}" if i > 1 else ""), stack, steps)
+            for g, stacks in fams.items() for i, (stack, steps) in enumerate(stacks.items(), 1)]
+
+
+def shadow_names(e):
+    return list(dict.fromkeys([*e["shadows"], "subtle", "elevated"]))
 
 
 def tone_vars(e):
@@ -104,31 +164,30 @@ def tone_vars(e):
     out += [f"--color-{k}:{v}" for k, v, _ in colors]
     out += [f"--radius-{k}:{v}" for k, v, _ in leaves(t.get("rounded"))]
     out += [f"--space-{k}:{v}" for k, v, _ in leaves(t.get("spacing"))]
-    # One composite `font` value per type step; family stacks are shared through --ff-N.
-    fams = {}
+    # One composite `font` value per type step; each type group shares its stack through --ff-<key>.
+    fams = families(e)
+    out += [f"--ff-{key}:{stack}" for key, stack, _ in fams]
+    ff = {n: f"--ff-{key}" for key, _, steps in fams for n in steps}
     for n, spec in type_steps(t):
         g = spec.get
-        stack = g("fontFamily", "system-ui")
-        if stack not in fams:
-            fams[stack] = f"--ff-{len(fams)}"
-            out.append(f"{fams[stack]}:{stack}")
-        out.append(f"--t-{n}:{g('fontWeight', '400')} {g('fontSize', '16px')}/{g('lineHeight', 'normal')} var({fams[stack]})")
+        out.append(f"--t-{n}:{g('fontWeight', '400')} {g('fontSize', '16px')}/{g('lineHeight', 'normal')} var({ff[n]})")
         out.append(f"--t-{n}-ls:{g('letterSpacing', 'normal')}")
     sh = e["shadows"]
-    out += [f"--shadow-{n}:{sh[n][0] if n in sh else 'none'}" for n in sorted(set(sh) | {"subtle", "elevated"})]
-    mo = lambda k, d: e["motion"].get(k, (d,))[0]  # noqa: E731
+    snames = shadow_names(e)
+    out += [f"--shadow-{slug(n)}:{sh[n][0] if n in sh else 'none'}" for n in snames]
+    out += [f"--mo-{slug(k)}:{v[0]}" for k, v in e["motion"].items()]
+    mo = lambda k, d: f"var(--mo-{slug(k)})" if k in e["motion"] else d  # noqa: E731
     out += [f"--motion-fast:{mo('duration.fast', '150ms')}", f"--motion-smooth:{mo('duration.smooth', '250ms')}",
             f"--ease-out:{mo('ease.out', 'ease-out')}", f"--ease-in-out:{mo('ease.in-out', 'ease-in-out')}"]
     for comp, node in t.get("components", {}).items():
         if not isinstance(node, dict):
             continue
-        for k, v, _ in leaves(node):
-            if v.startswith("["):
-                continue  # variant lists are docs, not values
+        for k, v in comp_props(e, comp):  # preview-props.js toCss() mirrors this mapping
             if v in cnames:
                 v = f"var(--color-{v})"
-            elif k == "shadow" and re.fullmatch(r"[a-z0-9-]+", v):
-                v = f"var(--shadow-{v})"
+            elif k == "shadow" and v in snames:
+                v = f"var(--shadow-{slug(v)})"
+            v = REF.sub(lambda m: f"var(--{REF_VAR[m.group(1)]}-{m.group(2)})", v)
             out.append(f"--c-{comp}-{k}:{v}")
     return ";".join(css_safe(x) for x in out)
 
@@ -139,13 +198,13 @@ def hero(e, ptype):
     t = e["tree"]
     warns = R.contrast_report(t)
     if warns:
-        contrast = f'<dd class="bad">{len(warns)} warning{"s" if len(warns) > 1 else ""}</dd>'
-        wl = '<ul class="warns">' + "".join(f"<li>{esc(w)}</li>" for w in warns) + "</ul>"
+        contrast = f'<dd class="bad" data-contrast>{len(warns)} warning{"s" if len(warns) > 1 else ""}</dd>'
+        wl = '<ul class="warns" data-warns>' + "".join(f"<li>{esc(w)}</li>" for w in warns) + "</ul>"
     else:
-        contrast, wl = '<dd class="ok">AA pass</dd>', ""
-    tag = "this project" if e["key"] == "project" else "library tone"
+        contrast, wl = '<dd class="ok" data-contrast>AA pass</dd>', '<ul class="warns" data-warns hidden></ul>'
+    tag = "this project" if e["key"].startswith("project") else "library tone"
     values = {k: v for k, v, _ in leaves(t.get("colors"))}
-    ribbon = "".join(f'<div><i style="background:var(--color-{c})"></i><b>{c}</b><code>{esc(values[c])}</code></div>'
+    ribbon = "".join(f'<div><i style="background:var(--color-{c})"></i><b>{c}</b><code data-live="colors.{c}">{esc(values[c])}</code></div>'
                      for c in ("background", "muted", "border", "muted-foreground", "foreground", "primary", "destructive")
                      if c in values)
     facts = [("Version", f'v{R.leaf_text(t, "version", "?")}'), ("Project type", ptype or "all types"),
@@ -155,7 +214,8 @@ def hero(e, ptype):
 <h1 class="t-title-h2">{esc(R.leaf_text(t, "name", e["tone"]))}<span class="proj">{tag}</span></h1>
 <p class="lead t-paragraph-lg">{md_inline(R.leaf_text(t, "description"))}</p>
 <dl class="facts">{dl}<div><dt>Contrast</dt>{contrast}</div></dl>{wl}</div>
-<div class="ribbon">{ribbon}</div>"""
+<div class="ribbon">{ribbon}</div>
+<p class="ronote"><span class="ro">Preview only</span> <a href="#color">Edit colors</a></p>"""
 
 
 def principles(e, core_overview):
@@ -199,13 +259,15 @@ def swatch(colors, k, v, role):
     if k in AGAINST and AGAINST[k][0] in colors:
         other, need = AGAINST[k]
         a, b = R._rgb(v), R._rgb(colors[other])
-        if a and b and v.startswith("#"):
+        if a and b:
             r = R.contrast(a, b)
             lvl = "AAA" if r >= 7 else "AA" if r >= 4.5 else "AA large" if r >= 3 else "fail"
-            badge = (f'<span class="cr{" bad" if r < need else ""}">{r:.1f}:1 · {lvl}</span>'
+            badge = (f'<span class="cr{" bad" if r < need else ""}" data-cr="{esc(k)}">{r:.1f}:1 · {lvl}</span>'
                      f'<span class="vs">vs {other}, needs {need:g}:1</span>')
-    return (f'<div class="sw" data-s="color"><div class="chip" style="background:{esc(v)}"></div>'
-            f'<div class="swb"><b>{esc(k)}</b><code>{esc(v)}</code>{f"<p>{esc(role)}</p>" if role else ""}{badge}</div></div>')
+        else:
+            badge = f'<span class="cr" data-cr="{esc(k)}">Contrast not computed</span>'
+    return (f'<div class="sw" data-s="color" data-prop="colors.{esc(k)}"><div class="chip" style="background:var(--color-{esc(k)})"></div>'
+            f'<div class="swb"><b>{esc(k)}</b><code data-live="colors.{esc(k)}">{esc(v)}</code>{f"<p>{esc(role)}</p>" if role else ""}{badge}</div></div>')
 
 
 def colors(e):
@@ -223,19 +285,15 @@ def colors(e):
 
 def typography(e):
     steps = type_steps(e["tree"])
-    fams = {}
-    for n, spec in steps:
-        stack = spec.get("fontFamily", "system-ui")
-        f = fams.setdefault(first_family(stack), {"stack": stack, "cats": [], "w": set()})
-        cat = TYPE_GROUPS.get(n.split("-")[0], n.split("-")[0])
-        if cat not in f["cats"]:
-            f["cats"].append(cat)
-        f["w"].add(spec.get("fontWeight", ""))
+    specs = dict(steps)
     out = ['<div class="fams">']
-    for name, f in fams.items():
-        st = esc(f"font-family:{f['stack']}")
-        out.append(f'<div class="fam" data-s="font family"><div class="aa" style="{st}">Aa</div><div>'
-                   f'<b>{esc(name)}</b><p>{esc(", ".join(f["cats"]))} · weights {esc(", ".join(sorted(f["w"])))}</p>'
+    for i, stack, names in families(e):
+        st = f"font-family:var(--ff-{i})"
+        group = names[0].split("-")[0]
+        label = TYPE_GROUPS.get(group, group) + (f' ({", ".join(names)})' if i != slug(group) else "")
+        weights = ", ".join(sorted({specs[n].get("fontWeight", "") for n in names}))
+        out.append(f'<div class="fam" data-s="font family" data-prop="family.{i}"><div class="aa" style="{st}">Aa</div><div>'
+                   f'<b data-live="family.{i}">{esc(first_family(stack))}</b><p>{esc(label)} · weights {esc(weights)}</p>'
                    f'<p class="abc" style="{st}">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz<br>0123456789 &amp;?!</p>'
                    "</div></div>")
     out.append("</div>")
@@ -246,39 +304,38 @@ def typography(e):
             cat = c
             out.append(f'<h3 class="gh">{TYPE_GROUPS.get(c, c)}</h3>')
         g = spec.get
-        out.append(f'<div class="trow" data-s="type"><div class="tmeta"><code>{esc(n)}</code>'
-                   f'<span>{esc(g("fontSize", ""))} · {esc(g("fontWeight", ""))} · {esc(g("lineHeight", ""))} · '
+        out.append(f'<div class="trow" data-s="type" data-prop="typography.{esc(n)}"><div class="tmeta"><code>{esc(n)}</code>'
+                   f'<span data-live="typography.{esc(n)}">{esc(g("fontSize", ""))} · {esc(g("fontWeight", ""))} · {esc(g("lineHeight", ""))} · '
                    f'{esc(g("letterSpacing", ""))}</span></div>'
                    f'<div class="tsample t-{esc(n)}">{TYPE_SAMPLES.get(c, TYPE_SAMPLES["paragraph"])}</div></div>')
     return "".join(out)
 
 
 def spacing(e):
-    return "".join(f'<div class="srow" data-s="space"><code>{esc(k)}</code><span>{esc(v)}</span>'
-                   f'<div><div class="bar" style="width:{esc(v)}"></div></div></div>'
+    return "".join(f'<div class="srow" data-s="space" data-prop="spacing.{esc(k)}"><code>{esc(k)}</code><span data-live="spacing.{esc(k)}">{esc(v)}</span>'
+                   f'<div><div class="bar" style="width:var(--space-{esc(k)})"></div></div></div>'
                    for k, v, _ in leaves(e["tree"].get("spacing")))
 
 
 def radius(e):
     return '<div class="rgrid">' + "".join(
-        f'<div class="rad" data-s="radius rounded" style="border-radius:{esc(v)}">'
-        f'<code>{esc(k)}</code><span>{esc(v)}</span></div>' for k, v, _ in leaves(e["tree"].get("rounded"))) + "</div>"
+        f'<div class="rad" data-s="radius rounded" data-prop="rounded.{esc(k)}" style="border-radius:var(--radius-{esc(k)})">'
+        f'<code>{esc(k)}</code><span data-live="rounded.{esc(k)}">{esc(v)}</span></div>' for k, v, _ in leaves(e["tree"].get("rounded"))) + "</div>"
 
 
 def elevation(e):
     sh = dict(e["shadows"])
     for n in ("subtle", "elevated"):
         sh.setdefault(n, ("none", "Not defined by this tone."))
-    tiles = "".join(f'<div class="sh" data-s="shadow" style="box-shadow:{esc(v)}"><b>{esc(n)}</b>'
-                    f'<code>{esc(v)}</code><span>{esc(u)}</span></div>' for n, (v, u) in sh.items())
+    tiles = "".join(f'<div class="sh" data-s="shadow" data-prop="shadow.{esc(n)}" style="box-shadow:var(--shadow-{slug(n)})"><b>{esc(n)}</b>'
+                    f'<code data-live="shadow.{esc(n)}">{esc(v)}</code><span>{esc(u)}</span></div>' for n, (v, u) in sh.items())
     mo = e["motion"]
-    ease = mo.get("ease.out", ("ease-out",))[0]
-    smooth = mo.get("duration.smooth", ("250ms",))[0]
     rows = []
     for n, (v, u) in mo.items():
-        d, ez = (v, ease) if n.startswith("duration") else (smooth, v)
-        rows.append(f'<div class="mrow" data-s="motion" style="--d:{esc(d)};--e:{esc(ez)}">'
-                    f'<div><code>{esc(n)}</code><span>{esc(v)}</span><p>{esc(u)}</p></div><div class="track"><i></i></div></div>')
+        own = f"var(--mo-{slug(n)})"
+        d, ez = (own, "var(--ease-out)") if n.startswith("duration") else ("var(--motion-smooth)", own)
+        rows.append(f'<div class="mrow" data-s="motion" data-prop="motion.{esc(n)}" style="--d:{d};--e:{ez}">'
+                    f'<div><code>{esc(n)}</code><span data-live="motion.{esc(n)}">{esc(v)}</span><p>{esc(u)}</p></div><div class="track"><i></i></div></div>')
     motion = (f'<h3 class="gh">Motion <span class="hint">hover a row to play</span></h3><div class="mlist">{"".join(rows)}</div>'
               if rows else "")
     return f'<h3 class="gh">Shadows</h3><div class="egrid">{tiles}</div>{motion}'
@@ -489,7 +546,7 @@ def components(tree, ptype, comp_matrix):
         shown += not off
         vals = " ".join(f"{k} {v}" for k, v, _ in leaves(tree.get("components", {}).get(key)))
         cards.append(
-            f'<article class="cmp{" wide" if wide else ""}{" off" if off else ""}" id="c-{key}" data-title="{name}" '
+            f'<article class="cmp{" wide" if wide else ""}{" off" if off else ""}" id="c-{key}" data-prop="components.{key}" data-title="{name}" '
             f'data-s="{esc(name)} {esc(vals)}"><header><h3 class="t-title-h6">{name}</h3></header>'
             f'<div class="demo">{render()}</div></article>')
     total = len(COMPONENTS)
@@ -504,6 +561,32 @@ def components(tree, ptype, comp_matrix):
 
 # ───────────────────────── page ─────────────────────────
 
+def model(entries):
+    """Data behind the Props panel: every editable token per tone view, in overlay (YAML) form."""
+    comps = [(COMP_TOKENS.get(n, n.lower()), n) for n, *_ in COMPONENTS]
+    tones = {}
+    for e in entries:
+        t = e["tree"]
+        project = e["key"].startswith("project")
+        tones[e["key"]] = {
+            "tone": e["tone"], "scope": "project" if project else e["key"], "overlay": e["overlay"],
+            "dark": e["key"] == "project-dark", "darkKeys": e["dark_keys"],
+            "colors": [[k, v] for k, v, _ in leaves(t.get("colors"))],
+            "rounded": [[k, v] for k, v, _ in leaves(t.get("rounded"))],
+            "spacing": [[k, v] for k, v, _ in leaves(t.get("spacing"))],
+            "type": [[n, {k: s.get(k, d) for k, d in (("fontSize", "16px"), ("fontWeight", "400"),
+                                                     ("lineHeight", "normal"), ("letterSpacing", "0"))}]
+                     for n, s in type_steps(t)],
+            "families": families(e),
+            "shadow": [[n, *e["shadows"].get(n, ("none", ""))] for n in shadow_names(e)],
+            "motion": [[n, v, u] for n, (v, u) in e["motion"].items()],
+            "components": {c: [[k, v, f"var(--c-{c}-{k})" in PAGE_CSS] for k, v in comp_props(e, c)] for c, _ in comps}}
+    known = {k for _, ks in COLOR_GROUPS for k in ks}
+    data = {"tones": tones, "comps": comps, "compColors": COMP_COLORS, "groups": COLOR_GROUPS, "known": sorted(known),
+            "pairs": R.CONTRAST_PAIRS, "against": AGAINST, "systemFonts": sorted(SYSTEM_FONTS)}
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+
+
 def font_decl(n):
     return f"font:var(--t-{n});letter-spacing:var(--t-{n}-ls)"
 
@@ -514,8 +597,9 @@ TEMPLATE = """<!DOCTYPE html>
 <style>
 {{tone_css}}
 {{page_css}}
+{{props_css}}
 </style></head>
-<body><a class="skip" href="#main">Skip to content</a><div class="shell">
+<body><a class="skip" href="#main">Skip to content</a><a class="skip" id="skip-props" href="#props">Skip to props</a><div class="shell">
 <aside class="side">
   <a class="brand" href="#overview"><span class="mark"><i></i><i></i><i></i><i></i></span><span><b>ds4a</b>{{brand}}</span></a>
   <nav class="snav" aria-label="Sections">{{side_nav}}</nav>
@@ -533,9 +617,14 @@ TEMPLATE = """<!DOCTYPE html>
 {{sections}}
 <p class="nomatch" role="status"></p>
 <footer class="pfoot">Generated from tokens by ds4a. Edit <code>.ds4a/project.md</code> or the tone, then rebuild.</footer>
-</main></div></div>
+</main></div>
+<aside class="pp" id="props" aria-label="Props" hidden></aside></div>
+<script type="application/json" id="ds-model">{{model}}</script>
 <script>
 {{page_js}}
+</script>
+<script>
+{{props_js}}
 </script></body></html>
 """
 
@@ -606,6 +695,9 @@ section+section{border-top:1px solid var(--color-border);padding-top:var(--space
 .ribbon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-md);margin-top:var(--space-3xl)}
 .ribbon i{display:block;height:72px;margin-bottom:var(--space-sm);border:1px solid var(--color-border);border-radius:var(--radius-sm)}
 .ribbon b{display:block;@t(label-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ribbon code{font-size:11px;color:var(--color-muted-foreground)}
+.ro{display:inline-block;@t(label-xs);padding:2px var(--space-sm);border:1px dashed var(--color-muted-foreground);border-radius:var(--radius-full);color:var(--color-muted-foreground);vertical-align:middle;white-space:nowrap}
+.ronote{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-xs) var(--space-md);margin-top:var(--space-lg);@t(paragraph-sm)}
+.ronote a{color:var(--color-foreground);text-underline-offset:3px}
 /* principles */
 .plead{max-width:56ch;margin-bottom:var(--space-2xl)}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:var(--space-2xl) var(--space-xl)}
@@ -631,7 +723,8 @@ section+section{border-top:1px solid var(--color-border);padding-top:var(--space
 .trow{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--space-xl);align-items:baseline;padding:var(--space-md) 0;border-bottom:1px solid var(--color-border)}
 .tmeta code{display:block;font-size:13px;color:var(--color-foreground)}
 .tmeta span{@t(paragraph-xs);color:var(--color-muted-foreground)}
-.tsample{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The padding keeps descenders inside the clip box at tight line heights. */
+.tsample{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-block:.3em;margin-block:-.3em}
 /* spacing, radius, elevation */
 .srow{display:grid;grid-template-columns:56px 64px minmax(0,1fr);gap:var(--space-lg);align-items:center;padding:var(--space-xs) 0}
 .srow code{color:var(--color-foreground);font-size:13px}.srow span{@t(paragraph-xs);color:var(--color-muted-foreground)}
@@ -922,6 +1015,7 @@ PAGE_JS = """
     const on = new Set([sec && sec.id, cmp && cmp.id]);
     navLinks.forEach(a => a.classList.toggle('on', on.has(a.hash.slice(1))));
     rest();
+    if (sec) document.dispatchEvent(new CustomEvent('ds4a:view', { detail: { sec: sec.id, cmp: cmp && cmp.id } }));
     if (sec) crumb.textContent = cmp ? sec.dataset.title + ' / ' + cmp.dataset.title : sec.dataset.title;
     // Mobile bar: keep the active link centred, scrolling smoothly when it changes.
     const m = document.querySelector('.mnav a.on');
@@ -1035,16 +1129,19 @@ PAGE_JS = """
 
 SECTIONS = [("overview", "Overview", ""), ("principles", "Principles", "What this tone believes, from its Overview."),
             ("color", "Color", "Semantic roles first, then the tone's palette and project additions. Ratios use the WCAG 2.2 AA thresholds."),
-            ("typography", "Typography", "Families, then the full 16-step scale at real size."),
+            ("typography", "Typography", "One font each for titles, labels and paragraphs, then the full scale at real size."),
             ("spacing", "Spacing", "The spacing scale. Pick a step; never invent in-between values."),
             ("radius", "Radius", "The radius scale as rendered corners."),
             ("elevation", "Elevation", "Shadow and motion tokens from the tone's prose tables."),
             ("components", "Components", "The core contracts with their states. Shape comes from --c-* tokens, so switching tone changes it."),
             ("tokens", "Tokens", "The resolved frontmatter this page was built from.")]
 
+READ_ONLY = {"principles", "tokens"}  # nothing here can be picked in the Props panel
 
-def build(entries, ptype, core_body, comp_matrix):
+
+def build(entries, ptype, core_body, comp_matrix, default=None):
     proj = entries[0]
+    default = default if any(e["key"] == default for e in entries) else proj["key"]
     core_overview = R.split_sections(core_body).get("Overview", "")
     renderers = {"overview": lambda e: hero(e, ptype), "principles": lambda e: principles(e, core_overview),
                  "color": colors, "typography": typography, "spacing": spacing, "radius": radius,
@@ -1055,7 +1152,8 @@ def build(entries, ptype, core_body, comp_matrix):
 
     sections = []
     for sid, title, sub in SECTIONS:
-        head = "" if sid == "overview" else (f'<h2 class="sec t-title-h3">{title}</h2>'
+        tag = ' <span class="ro">Preview only</span>' if sid in READ_ONLY else ""
+        head = "" if sid == "overview" else (f'<h2 class="sec t-title-h3">{title}{tag}</h2>'
                                              + (f'<p class="sub">{esc(sub)}</p>' if sub else ""))
         body = components(proj["tree"], ptype, comp_matrix) if sid == "components" else per_tone(renderers[sid])
         sections.append(f'<section id="{sid}" data-title="{title}">{head}{body}</section>')
@@ -1066,20 +1164,24 @@ def build(entries, ptype, core_body, comp_matrix):
         tone_css.append(f':root[data-tone="{e["key"]}"]{{{tone_vars(e)}}}')
         tone_css.append(f':root:not([data-tone="{e["key"]}"]) .tv[data-for="{e["key"]}"]{{display:none}}')
 
-    families = set()
+    families, extra = set(), set()
     for e in entries:
         for _, spec in type_steps(e["tree"]):
             f = first_family(spec.get("fontFamily", ""))
             if f and f.lower() not in SYSTEM_FONTS:
                 families.add(f)
+                used = [spec.get("fontWeight", "")] + [v for c in e["tree"].get("components", {}).values() if isinstance(c, dict)
+                                                       for k, v, _ in leaves(c) if k.endswith("font-weight")]
+                extra |= {(f, w) for w in used if w.isdigit() and w not in ("400", "500", "600", "700")}
     # One link per family (a bad family must not break the others); the plain request is the
     # fallback for static families that lack some of the weights.
     fonts = "".join(f'\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={f.replace(" ", "+")}'
-                    f'{w}&amp;display=swap">' for f in sorted(families) for w in (":wght@400;500;600;700", ""))
+                    f'{w}&amp;display=swap">' for f in sorted(families) for w in (":wght@400;500;600;700", "", *(f":wght@{w}" for g, w in sorted(extra) if g == f)))
     if fonts:
         fonts = '\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' + fonts
 
-    options = "".join(f'<option value="{e["key"]}">{esc(e["label"])}</option>' for e in entries)
+    options = "".join(f'<option value="{e["key"]}"{" selected" if e["key"] == default else ""}>{esc(e["label"])}</option>'
+                      for e in entries)
     titles = {sid: title for sid, title, _ in SECTIONS}
     link = lambda sid, label, cls="": f'<a href="#{sid}"{f" class={cls}" if cls else ""}>{label}</a>'  # noqa: E731
     comps = [(f"c-{COMP_TOKENS.get(n, n.lower())}", n, is_off(n, ptype, comp_matrix)) for n, *_ in COMPONENTS]
@@ -1093,9 +1195,11 @@ def build(entries, ptype, core_body, comp_matrix):
                        for g, c, ls in groups)
     mobile_nav = "".join(link(sid, title) for sid, title, _ in SECTIONS)
     brand = "".join(f'<small class="tv" data-for="{e["key"]}">{esc(e["tone"])} · '
-                    f'{"this project" if e["key"] == "project" else "library"}</small>' for e in entries)
-    vals = {"default": proj["key"], "title": esc(f"ds4a preview · {proj['tone']}"), "fonts": fonts,
-            "tone_css": "\n".join(tone_css), "page_css": PAGE_CSS, "page_js": PAGE_JS, "options": options,
+                    f'{"this project" if e["key"].startswith("project") else "library"}</small>' for e in entries)
+    vals = {"default": default, "title": esc(f"ds4a preview · {proj['tone']}"), "fonts": fonts,
+            "tone_css": "\n".join(tone_css), "page_css": PAGE_CSS, "page_js": PAGE_JS, "model": model(entries),
+            "props_css": (HERE / "preview-props.css").read_text(encoding="utf-8").strip(),
+            "props_js": (HERE / "preview-props.js").read_text(encoding="utf-8").strip(), "options": options,
             "side_nav": side_nav, "mobile_nav": mobile_nav, "brand": brand, "sections": "\n".join(sections)}
     # Single pass, so filled-in content is never re-scanned for placeholders.
     return re.sub(r"\{\{(\w+)\}\}", lambda m: vals[m.group(1)], TEMPLATE)
@@ -1108,6 +1212,8 @@ def main():
     ap.add_argument("--tone")
     ap.add_argument("--type", dest="ptype")
     ap.add_argument("--out")
+    ap.add_argument("--print", dest="print_", choices=["light", "dark"], default="light",
+                    help="which print the page opens on when the tone defines colors.dark (default: light)")
     args = ap.parse_args()
     lib, project = Path(args.library), Path(args.project)
     overlay = project / ".ds4a" / "project.md"
@@ -1123,6 +1229,8 @@ def main():
         tone = tone or "neutral"
         label = f"{tone} · this project"
         entries = [make_entry(lib, "project", label, tone, overlay, ptype, ov_colors)]
+        if isinstance((entries[0]["tree"].get("colors") or {}).get("dark"), dict):
+            entries.append(make_entry(lib, "project-dark", f"{label} · dark", tone, overlay, ptype, ov_colors, "dark"))
     except R.ResolveError as e:
         print(f"ds4a preview: {e}", file=sys.stderr)
         return 1
@@ -1141,11 +1249,15 @@ def main():
     comp_matrix = R.load_matrix(R.SKILL_DIR / "references" / "component-matrix.md")[0]
     out = Path(args.out) if args.out else project / ".ds4a" / "preview.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    page = build(entries, ptype, core_body, comp_matrix)
+    page = build(entries, ptype, core_body, comp_matrix,
+                 "project-dark" if args.print_ == "dark" else "project")
     out.write_text(page, encoding="utf-8")
     print(f"wrote {out} ({len(page.encode()) // 1024} KB, {len(entries)} tone views)", file=sys.stderr)
-    for w in R.contrast_report(entries[0]["tree"]):
-        print(f"WARNING contrast: {w}", file=sys.stderr)
+    for e in entries:
+        if not e["key"].startswith("project"):
+            continue
+        for w in R.contrast_report(e["tree"]):
+            print(f"WARNING contrast ({e['label']}): {w}", file=sys.stderr)
     return 0
 
 

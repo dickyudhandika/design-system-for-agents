@@ -61,6 +61,7 @@ runs automatically.
 ├── library/usage.md             which projects used which grown contracts
 ├── scripts/resolve.py           merge layers → DESIGN.md (+ contrast/parity checks)
 ├── scripts/build-preview.py     tokens → .ds4a/preview.html
+├── scripts/preview-props.*      the preview's Props panel (JS + CSS, inlined at build)
 ├── scripts/oklch-to-hex.py      shadcn oklch → hex
 └── references/                  detection, matrix, review prompt, pitfalls ...
 
@@ -104,6 +105,7 @@ overwritten. State is re-derived from files each session.
    ✓ DESIGN.md: <lines> lines (<X>% of full library)
    ✓ Contrast: <pass | warnings>
    → Opened .ds4a/preview.html
+     Tune it in the Props panel on the right, then paste "Copy changes" back here.
    ```
 
 ## /ds4a detect
@@ -131,6 +133,25 @@ nothing, not even the overlay.
 - **status:** report whether `.ds4a/project.md` and `DESIGN.md` exist, the tone and
   type, `resolve.py --check` output, versions of core and the active tone, and
   whether `.ds4a/pending.md` has approved suggestions.
+
+## Changes from the Props panel
+
+The preview's right-hand panel edits tokens in the browser only. **Copy changes**
+produces a message starting "Apply these design changes to `.ds4a/project.md`".
+When the user pastes it:
+
+1. Merge the YAML into the overlay frontmatter key by key: replace keys that
+   exist, add the rest, keep everything else. Never leave a duplicate key. Keep
+   `{{rounded.*}}` refs as refs.
+2. Merge shadow and motion rows into the overlay's `## Elevation & Depth` tables,
+   replacing the row for the same token.
+3. If it sets a `tone:`, change it, and ask before keeping older token overrides.
+4. Check the tone's Overview and its `description:` against the new values. If
+   either is now wrong ("one blue action color" with a teal primary), write a
+   corrected `## Overview` and `description:` in the overlay and tell the user.
+5. Run `resolve.py`, then `build-preview.py`. Surface contrast warnings; do not
+   change the user's values to silence them. Applied edits clear from the panel
+   on reload.
 
 ## Build (no skill action)
 

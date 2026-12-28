@@ -15,6 +15,7 @@ Usage:
 Standard library only.
 """
 import argparse
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -247,6 +248,38 @@ def leaf_text(fm, key, default=""):
     return unquote(v.value) if isinstance(v, Leaf) else default
 
 
+def merge_token_tables(tone, overlay):
+    """Fold overlay `### <X> tokens` rows into the tone's table of the same name, so each token has
+    one value in DESIGN.md. Returns (tone, overlay without the merged tables)."""
+    row = re.compile(r"^\|\s*`([^`]+)`\s*\|")
+    rest = []
+    for part in re.split(r"(?m)^(?=### )", overlay):
+        lines = part.rstrip("\n").split("\n")
+        head = lines[0].strip()
+        rows = {m.group(1): line for line in lines if (m := row.match(line))}
+        blocks = re.split(r"(?m)^(?=### )", tone)
+        i = next((i for i, b in enumerate(blocks) if b.split("\n", 1)[0].strip() == head), None)
+        if not re.match(r"### .+ tokens$", head) or not rows or i is None:
+            rest.append(part)
+            continue
+        out, last = [], None
+        for line in blocks[i].split("\n"):
+            m = row.match(line)
+            out.append(rows.pop(m.group(1), line) if m else line)
+            if m:
+                last = len(out)
+        if last is None:  # the tone has the heading but no table to merge into
+            rest.append(part)
+            continue
+        out[last:last] = rows.values()
+        blocks[i] = "\n".join(out)
+        tone = "".join(blocks)
+        prose = "\n".join(line for line in lines[1:] if not line.startswith("|")).strip()
+        if prose and prose != "These replace the tone's values above.":
+            rest.append(f"{head}\n\n{prose}\n")
+    return tone, "".join(rest).strip()
+
+
 # ───────────────────────── project-type matrix ─────────────────────────
 
 def norm(name):
@@ -303,11 +336,30 @@ def filter_layout(body, ptype, layout):
 
 # ───────────────────────── contrast ─────────────────────────
 
+def _oklch(s):
+    """oklch(L C H) → hex through oklch-to-hex.py; anything else is returned unchanged."""
+    spec = importlib.util.spec_from_file_location("oklch_to_hex", Path(__file__).with_name("oklch-to-hex.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    s = re.sub(r"(?i)^oklch\(\s*([\d.]+)%", lambda m: f"oklch({float(m.group(1)) / 100}", s)
+    return mod.convert_line(re.sub(r"(?i)(\d)deg\b", r"\1", s))
+
+
 def _rgb(h):
-    h = h.strip().lstrip("#")
-    if len(h) == 3:
+    """Opaque hex, rgb() or oklch() as (r, g, b). None when contrast cannot be computed from it."""
+    h = h.strip()
+    if h.lower().startswith("oklch("):
+        h = _oklch(h)
+    m = re.fullmatch(r"rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*(?:[,/]\s*([\d.]+)(%?)\s*)?\)", h)
+    if m:
+        alpha = 1 if m.group(4) is None else float(m.group(4)) / (100 if m.group(5) else 1)
+        return tuple(int(m.group(i)) for i in (1, 2, 3)) if alpha >= 1 else None
+    if not h.startswith("#"):
+        return None
+    h = h[1:]
+    if len(h) in (3, 4):
         h = "".join(c * 2 for c in h)
-    if len(h) not in (6, 8):
+    if len(h) not in (6, 8) or (len(h) == 8 and h[6:].lower() != "ff"):
         return None
     try:
         return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
@@ -351,6 +403,8 @@ def contrast_report(tree):
             ratio = contrast(a, b)
             if ratio < need:
                 warns.append(f"{fg} on {bg}: {ratio:.2f}:1 (needs {need}:1)")
+        else:
+            warns.append(f"{fg} on {bg}: not checked (use an opaque hex, rgb() or oklch() color)")
     return warns
 
 
@@ -388,6 +442,7 @@ def resolve(lib, tone, overlay_path, ptype):
         ov_sections = {k: v for k, v in
                        ((k, re.sub(r"<!--.*?-->", "", v, flags=re.S).strip()) for k, v in split_sections(ov_body).items())
                        if v}
+    raw = tree  # {{refs}} intact; the preview keeps them live
     tree = resolve_tree(tree)
 
     missing = set()
@@ -419,6 +474,8 @@ def resolve(lib, tone, overlay_path, ptype):
     sections = []
     for name in SECTION_ORDER:
         c, t, o = core_s.get(name, ""), tone_s.get(name, ""), ov_s.get(name, "")
+        if name == "Elevation & Depth" and o:
+            t, o = merge_token_tables(t, o)
         if name == "Overview" and o:
             t, o = o, ""
         if o and not o.lstrip().startswith("### "):
@@ -467,7 +524,7 @@ def resolve(lib, tone, overlay_path, ptype):
     ]
     doc = "\n".join(fm_lines + [""] + header + [""]) + "\n" + body_text.rstrip("\n") + "\n"
     return doc, {"layers": layers, "lines": len(doc.split("\n")), "full": full_lines,
-                 "contrast": contrast_report(tree), "parity": parity, "tree": tree, "tone": tone, "type": ptype}
+                 "contrast": contrast_report(tree), "parity": parity, "tree": tree, "raw": raw, "tone": tone, "type": ptype}
 
 
 def main():
