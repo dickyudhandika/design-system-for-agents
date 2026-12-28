@@ -66,7 +66,7 @@ runs automatically.
 ├── library/core.md              tone-free contracts + guardrails ({{placeholders}})
 ├── library/tones/neutral.md     default when no design system is found
 ├── library/tones/warm-sharp.md  the original ds4a look
-├── library/usage.md             which projects used which grown contracts
+├── library/usage.md             which projects used which grown contracts (local, not in git)
 ├── scripts/resolve.py           merge layers → DESIGN.md (+ contrast/parity checks)
 ├── scripts/build-preview.py     tokens → .ds4a/preview.html
 ├── scripts/blend.py             hand-written DESIGN.md → overlay, verified against code
@@ -129,7 +129,9 @@ editing the overlay, a tone, or a specimen.
    Surface its warnings (contrast, matrix parity). A hand-written `DESIGN.md`
    is not overwritten; ask where to write (`--out`).
 6. **Log:** append a row to `library/usage.md` (date, project, tone, type, grown
-   contracts included).
+   contracts included). The file stays on this machine (it names projects and is
+   gitignored, so never commit it). If it is missing, create it first with the
+   header `| Date | Project | Tone | Type | Grown contracts included |`.
 7. **Preview:** `python3 <skill>/scripts/build-preview.py --project .`, then open
    `.ds4a/preview.html` (`open` on macOS, `xdg-open` on Linux).
 8. **Report:**

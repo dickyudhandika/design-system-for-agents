@@ -149,7 +149,7 @@ Without a skill runner: `python3 scripts/resolve.py --tone neutral --stdout > DE
 | `SKILL.md` | Command router and workflow |
 | `library/core.md` | Tone-free contracts and guardrails |
 | `library/tones/` | `neutral.md`, `warm-sharp.md`, `apple-gallery.md` |
-| `library/usage.md` | Which projects used which grown contracts |
+| `library/usage.md` | Which projects used which grown contracts. Stays on your machine; gitignored |
 | `scripts/resolve.py` | Layers → `DESIGN.md`, with contrast and matrix-parity checks |
 | `scripts/build-preview.py` | Tokens → `.ds4a/preview.html` (see [Preview](#preview), [preview.md](references/preview.md)) |
 | `scripts/blend.py` | Hand-written `DESIGN.md` → overlay, verified against code; `--adopt` regenerates in place |

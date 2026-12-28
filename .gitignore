@@ -3,3 +3,5 @@
 *.swo
 __pycache__/
 *.pyc
+# names your projects, so it never leaves this machine
+library/usage.md
