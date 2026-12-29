@@ -1,4 +1,4 @@
-# TASKS — [FILL: project name]
+# TASKS — ds4a
 
 Execution queue. Rules: [`AGENTS.md`](AGENTS.md). Specs: [`docs/`](docs/README.md).
 **Newest first:** add each new task at the top of **Now**; move completed rows immediately to the [task-history archive](docs/9-archive/tasks/README.md). Take the first `[ ]` task, top to bottom, whose **Needs** are all `[x]` in an archive; rows under **Parked** don't count. `Needs` ranges are inclusive.
@@ -19,7 +19,7 @@ Execution queue. Rules: [`AGENTS.md`](AGENTS.md). Specs: [`docs/`](docs/README.m
 
 **Lanes:** `UI` (frontier model) · `BACKEND` (cheap model) · any extra role · `OWNER` = human. Which agent and model run each one: [`SETUP.md`](SETUP.md). A lane not listed there is set up first (Rule 0).
 
-**Queue source:** [FILL: the plan this queue is split from, e.g. `docs/2-plans/mvp-scope.md`].
+**Queue source:** none yet. Seeded by the retrofit (`ADOPTION.md` step 4); the next plan in `docs/2-plans/` becomes the source.
 
 Row format:
 
@@ -36,9 +36,10 @@ IDs are `<LANE><n>`, one counter per lane: `UI3`, `BACKEND12`, `OWNER2`, `CAPTIO
 **Milestone:** —
 **Aim:** —
 
-- [ ] **UI1** · UI · First screen / app shell, styled with the project's tokens. · Needs: BACKEND1 · Done when: the shell renders and the flow named in the plan can be walked by hand.
-- [ ] **BACKEND1** · BACKEND · Scaffold the repo for the stack in `AGENTS.md`; make dev, test, and build run; record the commands under "Common commands". · Needs: OWNER1 · Done when: the dev server starts, one test passes, and the commands in `AGENTS.md` are the ones that worked.
-- [ ] **OWNER1** · OWNER · Fill the blanks: who runs each role in `SETUP.md` (the setup interview, Rule 0); pitch, stack, and the lane ownership table in `AGENTS.md`; the bet, rules, and Roadmap in `docs/0-strategy.md`; the title and **Queue source** in `TASKS.md`; replace `README.md` with the project's own. Then set the **Milestone** and **Aim** above with the `change-direction` skill, or leave them `—` until you know. In an existing repo, answer from the code — see [`ADOPTION.md`](ADOPTION.md) step 3. · Needs: — · Done when: `grep -rn "\[FILL" SETUP.md AGENTS.md docs/` returns nothing, **Confirmed by** in `SETUP.md` names you, `README.md` describes the project rather than the template, and `ADOPTION.md` is deleted.
+- [ ] **UI1** · UI · Baseline feature docs: one doc per shipped feature (`init`/detect, resolve → `DESIGN.md`, preview, specimens, `diff`, `apply`, blend/adopt, tones) in `docs/3-features/<feature>/`, each `**Status:** built`, with one catalog entry each in `docs/3-features.md`. Source: the code, `SKILL.md`, `references/`, `README.md`, `VISION.md`. · Needs: — · Done when: every feature listed has a doc and a catalog line, and each doc's commands and file paths match the code.
+- [ ] **BACKEND1** · BACKEND · Baseline: tests, `resolve` and `build-preview` run exactly as written under "Common commands" in `AGENTS.md`; fix the doc where they don't. · Needs: — · Done when: `python3 -m unittest discover -s tests -v` passes, `resolve.py --tone neutral --stdout` exits 0, and `build-preview.py` writes a preview into a scratch project dir, all with the documented commands.
+- [ ] **OWNER2** · OWNER · Set the kill criterion in `docs/0-strategy.md` §4: how many projects without a promotion in `library/usage.md` means the "grows" bet failed. · Needs: — · Done when: the TBD in §4 is replaced with a number and how it will be checked.
+- [ ] **OWNER1** · OWNER · Finish adoption: set the **Milestone** and **Aim** above with the `change-direction` skill, walk the end checklist in `ADOPTION.md`, then delete `ADOPTION.md`. · Needs: — · Done when: the **Now** block has a Milestone and a yes-or-no Aim with its date, every box in the `ADOPTION.md` checklist is true, and `ADOPTION.md` is deleted.
 
 ## Parked — not blocking
 
@@ -46,9 +47,9 @@ _none_
 
 ## Recent activity
 
-- 2026-12-13 SETUP OWNER: Added size-based task history: 24 KB / 250 lines active, 128 KB archives. Owner waived Rule 0 for this template-only edit; `SETUP.md` remains unfilled for adopting projects.
-- 2026-12-13 SETUP OWNER: Set template 1.1.0 with a version pointer, manifest, `update-template` skill and release migrations; details in `docs/6-template-updates.md`.
-- 2026-12-26 SETUP OWNER: Every task now starts in a fresh agent (`delegate_task` in T3 Code, sub-agents elsewhere); one task at a time; tiny chat changes stay in the main thread; `change-direction` ends by recommending `/goal`. Rules 0, 1, 2, 3, 4, 5, 7 and 9 in `AGENTS.md`. Released as template 1.2.0; details in `docs/6-template-updates.md`.
+- 2026-12-28 SETUP OWNER: Retrofitted the lockedin project structure (template 1.2.0) onto ds4a 2.3.0; structure in `5ef01ba`.
+- 2026-12-28 SETUP OWNER: Setup interview (Rule 0) confirmed by Dicky: UI Claude Code `claude-opus-5-6`, BACKEND OpenCode `ollama-cloud/deepseek-v4.1-flash:1214`, REVIEW `claude-sonnet-5-6`, BACKUP `glm-5.3-flash`, ESCALATE `claude-opus-5-6` xhigh; see `SETUP.md`. `tests/**` owned by BACKEND, not shared.
+- 2026-12-28 SETUP OWNER: Strategy, Roadmap and glossary filled from `README.md` and `VISION.md`; Milestone left `—` until `change-direction` runs (`OWNER1`). Unmerged backup commit `e1a887c` judged superseded by later preview work: no row.
 
 ## History
 
