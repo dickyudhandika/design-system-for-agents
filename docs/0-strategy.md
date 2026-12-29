@@ -46,7 +46,7 @@ The one job: **make AI-generated UI consistent instead of random, and remember w
 - **The library doesn't grow.** Signal: `library/usage.md` shows no promotions after several projects.
 - **A tone ships failing contrast.** Known now: `warm-sharp`'s `muted-foreground` (`#A1A1A1` on `#FDFCF8`) is 2.5:1, below WCAG AA; kept to preserve the original look.
 - **Specimens drift from real components.** Mitigated by provenance headers and `diff` drift warnings.
-- **Kill criterion: TBD** — how many projects without a promotion means the "grows" bet failed. Owner decision, tracked as `OWNER2` in `TASKS.md`.
+- **Kill criterion: 10 real projects without a promotion** means the "grows" bet failed. Check: when `library/usage.md` (local only) reaches 10 distinct projects, not counting repeat rows or `ds4a-test` folders, look for at least one grown contract promoted to the Core list in `references/core-components.md`. None = failed. On 2026-12-29: 6 projects, 0 promotions.
 
 ## 5. Glossary
 

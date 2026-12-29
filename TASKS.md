@@ -38,7 +38,6 @@ IDs are `<LANE><n>`, one counter per lane: `UI3`, `BACKEND12`, `OWNER2`, `CAPTIO
 
 - [ ] **UI1** · UI · Baseline feature docs: one doc per shipped feature (`init`/detect, resolve → `DESIGN.md`, preview, specimens, `diff`, `apply`, blend/adopt, tones) in `docs/3-features/<feature>/`, each `**Status:** built`, with one catalog entry each in `docs/3-features.md`. Source: the code, `SKILL.md`, `references/`, `README.md`, `VISION.md`. · Needs: — · Done when: every feature listed has a doc and a catalog line, and each doc's commands and file paths match the code.
 - [ ] **BACKEND1** · BACKEND · Baseline: tests, `resolve` and `build-preview` run exactly as written under "Common commands" in `AGENTS.md`; fix the doc where they don't. · Needs: — · Done when: `python3 -m unittest discover -s tests -v` passes, `resolve.py --tone neutral --stdout` exits 0, and `build-preview.py` writes a preview into a scratch project dir, all with the documented commands.
-- [ ] **OWNER2** · OWNER · Set the kill criterion in `docs/0-strategy.md` §4: how many projects without a promotion in `library/usage.md` means the "grows" bet failed. · Needs: — · Done when: the TBD in §4 is replaced with a number and how it will be checked.
 - [ ] **OWNER1** · OWNER · Finish adoption: set the **Milestone** and **Aim** above with the `change-direction` skill, walk the end checklist in `ADOPTION.md`, then delete `ADOPTION.md`. · Needs: — · Done when: the **Now** block has a Milestone and a yes-or-no Aim with its date, every box in the `ADOPTION.md` checklist is true, and `ADOPTION.md` is deleted.
 
 ## Parked — not blocking
@@ -50,6 +49,7 @@ _none_
 - 2026-12-28 SETUP OWNER: Retrofitted the lockedin project structure (template 1.2.0) onto ds4a 2.3.0; structure in `5ef01ba`.
 - 2026-12-28 SETUP OWNER: Setup interview (Rule 0) confirmed by Dicky: UI Claude Code `claude-opus-5-6`, BACKEND OpenCode `ollama-cloud/deepseek-v4.1-flash:1214`, REVIEW `claude-sonnet-5-6`, BACKUP `glm-5.3-flash`, ESCALATE `claude-opus-5-6` xhigh; see `SETUP.md`. `tests/**` owned by BACKEND, not shared.
 - 2026-12-28 SETUP OWNER: Strategy, Roadmap and glossary filled from `README.md` and `VISION.md`; Milestone left `—` until `change-direction` runs (`OWNER1`). Unmerged backup commit `e1a887c` judged superseded by later preview work: no row.
+- 2026-12-29 OWNER2 OWNER: Kill criterion set at 10 real projects without a promotion (6 so far, 0 promotions); `docs/0-strategy.md` §4.
 
 ## History
 
