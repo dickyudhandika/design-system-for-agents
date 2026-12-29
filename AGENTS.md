@@ -4,18 +4,25 @@ Project context for coding agents (Claude Code, opencode, etc.). Read this first
 
 ## Project
 
-**[FILL: project name]** — *[FILL: one-line pitch]*
+**ds4a (design-system-for-agents)** — *A reusable design library for AI coding agents: one set of fundamentals, many looks, resolved into the one `DESIGN.md` your agent reads.*
 
 **Stack:**
-- [FILL: frontend]
-- [FILL: backend / data]
-- [FILL: deploy]
+- An agent skill: the `SKILL.md` router plus markdown in `library/` and `references/`.
+- Python 3 scripts, standard library only (`scripts/`); `unittest` tests (`tests/`).
+- Installed by `git clone` from GitHub into an agent's skills folder; no build or deploy step. `templates/` code runs in users' projects, not here.
 
 ## Layout
 
 - `SETUP.md` — which agent and model run each role in this repo. Read by Rule 0 before anything else.
 - `TASKS.md` — the active queue and bounded Recent activity. Completed rows and older activity are in [`docs/9-archive/tasks/`](docs/9-archive/tasks/README.md), loaded only for dependency or history lookups.
-- `src/` — [FILL: what lives here; if a folder needs narrower rules, give it its own `AGENTS.md` and link it here].
+- `SKILL.md` — the skill's command router (`init`, `diff`, `tone`, `apply`); its `version:` is the release number.
+- `library/` — `core.md` (tone-free contracts and guardrails) and `tones/*.md`. `library/usage.md` is local only (gitignored).
+- `references/` — the guides `SKILL.md` loads at runtime. Load-bearing: move or rename nothing here without updating `SKILL.md`.
+- `scripts/` — the Python CLI (`resolve`, `build-preview`, `blend`, `specimens`, `apply`, `oklch-to-hex`), the preview's Props panel (`preview-props.js`/`.css`), and the `build-preview-html.ts` reference.
+- `templates/` — the starting overlay and the in-framework `/design-system` references users copy into their projects.
+- `tests/` — regression tests for the scripts.
+- `README.md`, `VISION.md` — the user-facing intro, and the record of the shipped detect → preview → build → codify loop.
+- Everything in this repo ships with the skill (users install it with `git clone`), including these planning files.
 - `docs/` — single source of truth for product and strategy. **Read first when the question is "what should we build / how does it work / what does this term mean".** Structure: [`docs/README.md`](docs/README.md).
   - `docs/0-strategy.md` — concept, mechanics, playbook, risks, glossary, and the dateless **Roadmap** of stages (Rule 8). The milestone being worked on now is the **Now** block in `TASKS.md`.
   - `docs/1-ideas/` — raw ideas in the owner's words, before any plan (`I##-slug.md`).
@@ -32,12 +39,12 @@ Plans in `docs/` are specs. **Execution runs from [`TASKS.md`](TASKS.md)**, wher
 
 | Lane | Who runs it | Owns |
 |---|---|---|
-| **UI** | the UI row in [`SETUP.md`](SETUP.md) (frontier model) | What a user sees and touches: [FILL: e.g. `src/components/**`, `src/screens/**`, styles, page copy, client-side state, animations]. |
-| **BACKEND** | the BACKEND row in [`SETUP.md`](SETUP.md) (cheap model) | Data and infrastructure: [FILL: e.g. `worker/**`, `shared/**`, API routes, migrations, scripts, config, deploy]. |
-| **OWNER** | the human | [FILL: e.g. curation, pricing, legal, accounts, secrets]. Agents never execute these. |
+| **UI** | the UI row in [`SETUP.md`](SETUP.md) (frontier model) | What a user of ds4a sees and touches: `library/**` (contracts and tones), `templates/**`, and the preview front end: `scripts/preview-props.js`, `scripts/preview-props.css`, `scripts/build-preview-html.ts`. |
+| **BACKEND** | the BACKEND row in [`SETUP.md`](SETUP.md) (cheap model) | Scripts and infrastructure: `scripts/*.py`, `tests/**`, `.gitignore`, any dependency or config. |
+| **OWNER** | the human | Releases and the `version:` bump in `SKILL.md`, approving rules promoted into `library/core.md`, pushing to GitHub, accounts and licensing. Agents never execute these. |
 | **Extra roles** | their rows in [`SETUP.md`](SETUP.md) | What each row's **Owns** column says, e.g. `CAPTION` for captions and posts. |
 
-`docs/**`, `TASKS.md`, `README.md`, `SETUP.md`, `AGENTS.md`, `CLAUDE.md`, and tests are shared: update the docs/tests for your own change; never rewrite the other lane's tests to make them pass. A new dependency or config change is BACKEND's call — file a request. The owner can override any rule; record the exception in `TASKS.md` Recent activity.
+`docs/**`, `TASKS.md`, `README.md`, `VISION.md`, `SETUP.md`, `AGENTS.md`, `CLAUDE.md`, `SKILL.md`, and `references/**` are shared: update them for your own change. `tests/**` belongs to BACKEND; a UI change that needs a test files a request in `docs/4-contract-requests.md`. A new dependency or config change is BACKEND's call — file a request. The owner can override any rule; record the exception in `TASKS.md` Recent activity.
 
 ### Rule 0 — Setup (before Rule 1)
 
@@ -241,7 +248,11 @@ One format for every role, so any agent reads any file. Based on the Google [Jav
 ## Common commands
 
 ```bash
-# [FILL: install / dev / test / build / deploy]
+# install: none (python3, standard library only)
+python3 -m unittest discover -s tests -v                         # test
+python3 scripts/resolve.py --tone neutral --stdout               # layers → DESIGN.md
+python3 scripts/build-preview.py --project <dir> --tone neutral  # → <dir>/.ds4a/preview.html
+# build/deploy: none. A release is a SKILL.md version bump plus a push (OWNER)
 ```
 
 ## Conventions

@@ -2,7 +2,7 @@
 
 Every person runs this project with different tools. This file records which coding agent and which model run each role in **this** repo. Apart from the sub-agent files below, it is the only place a model or agent is named; every other doc says "the UI role" or "the BACKEND role" and reads the details from here.
 
-**Confirmed by:** [FILL: `git config user.name`], [FILL: YYYY-MM-DD]
+**Confirmed by:** Dicky, 2026-12-28
 
 Rule 0 in [`AGENTS.md`](AGENTS.md) runs the setup interview with the [`grilling`](.claude/skills/grilling/SKILL.md) skill whenever a cell below says `[FILL`, the person at the keyboard is not the one in **Confirmed by**, or the work needs a role that is not listed here.
 
@@ -43,8 +43,8 @@ Leave out the effort where a role has none.
 
 | Role | Job | Agent | Model ID | Effort | Switch command |
 |---|---|---|---|---|---|
-| **UI** | Frontier model. What a user sees and touches. | [FILL: e.g. Claude Code] | [FILL: e.g. `claude-opus-5-5`] | [FILL: e.g. high] | [FILL: e.g. `/model claude-opus-5-5`] |
-| **BACKEND** | Cheap model. Data, infrastructure, scripts, config. | [FILL: e.g. opencode] | [FILL: e.g. `ollama-cloud/minimax-m3`] | [FILL: e.g. — ] | [FILL: e.g. `opencode -m ollama-cloud/minimax-m3`] |
+| **UI** | Frontier model. What a user sees and touches. | Claude Code | `claude-opus-5-6` | high | `/model claude-opus-5-6` |
+| **BACKEND** | Cheap model. Data, infrastructure, scripts, config. | OpenCode | `ollama-cloud/deepseek-v4.1-flash:1214` | max | `opencode -m ollama-cloud/deepseek-v4.1-flash:1214` |
 
 What each role owns, file by file, is the **Lanes** table in [`AGENTS.md`](AGENTS.md). One person with one agent can put the same agent and model in both rows; the lanes still stay separate.
 
@@ -54,9 +54,9 @@ Used by Rule 9 in [`AGENTS.md`](AGENTS.md). They own no files and have no task r
 
 | Role | Job | Agent | Model ID | Effort | Switch command |
 |---|---|---|---|---|---|
-| **REVIEW** | A fresh check of a finished code task. Reads, runs checks, returns a verdict; edits nothing. A different model from the builder where you have one. | [FILL: e.g. Claude Code] | [FILL: e.g. `claude-sonnet-5-5`] | [FILL: e.g. high] | [FILL: e.g. `/model claude-sonnet-5-5`] |
-| **BACKUP** | Stands in for REVIEW only when REVIEW can't be reached. Same brief; edits nothing. REVIEW rechecks its pass later. A different model from the builder. No backup: write `_none_` in the four cells to the right. | [FILL: e.g. opencode] | [FILL: e.g. `ollama-cloud/glm-5.3`] | [FILL: e.g. max] | [FILL: e.g. `opencode -m ollama-cloud/glm-5.3`] |
-| **ESCALATE** | One fix attempt after a second `block`. Your strongest model; if it already builds the lane, a fresh session at higher effort. | [FILL: e.g. Claude Code] | [FILL: e.g. `claude-opus-5-5`] | [FILL: e.g. xhigh] | [FILL: e.g. `/model claude-opus-5-5`] |
+| **REVIEW** | A fresh check of a finished code task. Reads, runs checks, returns a verdict; edits nothing. A different model from the builder where you have one. | Claude Code | `claude-sonnet-5-6` | high | `/model claude-sonnet-5-6` |
+| **BACKUP** | Stands in for REVIEW only when REVIEW can't be reached. Same brief; edits nothing. REVIEW rechecks its pass later. A different model from the builder. No backup: write `_none_` in the four cells to the right. | OpenCode | `ollama-cloud/glm-5.3-flash` | max | `opencode -m ollama-cloud/glm-5.3-flash` |
+| **ESCALATE** | One fix attempt after a second `block`. Your strongest model; if it already builds the lane, a fresh session at higher effort. | Claude Code | `claude-opus-5-6` | xhigh | `/model claude-opus-5-6` |
 
 ## Extra roles
 

@@ -1,4 +1,4 @@
-# [FILL: project name] — Feature catalog
+# ds4a — Feature catalog
 > The map: every feature, what it is, and how it works in a few lines. Detail lives in `3-features/<feature>/` — this file stays short.
 
 **Status:** reviewed — evergreen map; never moves to `docs/9-archive/`. Keep entries one per feature.

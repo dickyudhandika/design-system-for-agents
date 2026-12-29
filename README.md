@@ -184,11 +184,4 @@ MIT
 
 ## Roadmap
 
-- [x] Multiple base libraries (tones)
-- [x] Project specimens + contracts matrix in the preview
-- [x] `apply` tokens into one generated CSS file; `--check` drift
-- [x] Blend/adopt a hand-written `DESIGN.md`
-- [ ] More tones (soft/friendly, dark/technical)
-- [ ] Dark-mode tokens per tone
-- [ ] Vision check — screenshots + vision AI for issues code can't catch
-- [ ] Team libraries — shared evolution across developers
+Shipped: multiple tones, project specimens and the contracts matrix, `apply` with `--check`, and blend/adopt of a hand-written `DESIGN.md`. What comes next — more tones and dark mode, vision checks, team libraries — is the Roadmap in [`docs/0-strategy.md`](docs/0-strategy.md#3-roadmap).
