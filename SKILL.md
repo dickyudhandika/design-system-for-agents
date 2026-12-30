@@ -195,7 +195,8 @@ When the user pastes it:
 
 1. Merge the YAML into the overlay frontmatter key by key: replace keys that
    exist, add the rest, keep everything else. Never leave a duplicate key. Keep
-   `{{rounded.*}}` refs as refs.
+   `{{rounded.*}}` refs as refs. `phone-below` is a top-level key, and
+   `phone: same` turns a default phone step off, so keep it.
 2. Merge shadow and motion rows into the overlay's `## Elevation & Depth` tables,
    replacing the row for the same token.
 3. If it sets a `tone:`, change it, and ask before keeping older token overrides.

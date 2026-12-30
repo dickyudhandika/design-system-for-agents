@@ -1,7 +1,7 @@
 # Phone type
 > Two type variations, computer and phone, with the HTML level unchanged.
 
-*Rev 2026-12-30. Task: BACKEND4.*
+*Rev 2026-12-30. Tasks: BACKEND4, UI3.*
 
 **Status:** done
 
@@ -38,9 +38,16 @@ breakpoint and the phone size below it.
   "Computer" and "Phone", with the step name and values each uses. The phone
   sample uses the target's size, line height and tracking through its CSS
   variables and inherits the step's weight and family, so panel edits update
-  it. Its printed line is marked `data-live-phone="typography.<step>"` for the
-  UI panel to repaint; the Props panel data carries the effective `phone` per
-  step and `phone-below`.
+  it. Its printed line is marked `data-live-phone="typography.<step>"` and the
+  Props panel repaints it when the step, its weight or its phone step changes.
+- **Props panel.** Typography → Text style has **On a phone**: "Same size", or a
+  step of the same category that is not larger. Choosing one adds or removes the
+  row's Phone sample, in the same markup the build writes. The Phone group has
+  **Phone width** (`phone-below`): a px, rem or em length above zero. Copy
+  changes writes `phone: <step>`, or `phone: same` for one size, and `phone-below`
+  as a top-level key.
+- **Rules.** The size scale in `DESIGN.md` has a Phone step column, and the
+  Typography rules say the heading level never changes.
 - **Secondary hover.** The preview's Secondary button hover mixes `muted` with
   about 8% `foreground` instead of using `border`, so it darkens light tones
   and lightens dark ones and keeps text at 4.5:1.
@@ -52,7 +59,8 @@ breakpoint and the phone size below it.
 | `scripts/resolve.py` | BACKEND | Defaults, resolution, placeholders, warnings |
 | `scripts/apply.py` | BACKEND | Phone media block and `--check` |
 | `scripts/build-preview.py` | BACKEND | Typography section, model data, hover CSS |
-| `library/core.md`, preview panel | UI | UI3 consumes placeholders and model fields |
+| `library/core.md` | UI | Typography rule, Phone step column, pre-flight line, Secondary hover rule |
+| `scripts/preview-props.js` | UI | Phone controls, live repaint, `phoneSample()` mirrors the type rows of `typography()` |
 
 ## 4. Decisions
 
@@ -60,3 +68,5 @@ breakpoint and the phone size below it.
   `resolve.py` and are imported by apply and the preview.
 - **Phone is metadata on the step** — no new type tokens or HTML variants are
   created; the phone version reuses another step's metrics.
+- **The panel builds a missing Phone sample itself** — rows with one size stay
+  simple in the built page, and the panel adds the sample only when needed.

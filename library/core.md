@@ -71,27 +71,28 @@ drops them using references/component-matrix.md. Markers are stripped on output.
 - **Weights come from the tokens.** Don't introduce weights outside the scale.
 - **Letter spacing is negative or zero, never positive.** Large headings tighten; small text (12px class) has no tracking. Don't override — the values are calibrated per size.
 - **Line height tightens for titles, relaxes for paragraphs.** Don't mix.
+- **A title can take a smaller step on a phone. Its heading level never changes.** Below `{{phone-below}}`, a step takes the size, line height and tracking of its phone step in the table below, and keeps its own font and weight. An `h1` stays an `h1` in the HTML. A step that names itself has one size everywhere. Don't invent other phone sizes.
 
 ### Size scale
 
-| Token | Size | Line height | Tracking | Use for |
-|---|---|---|---|---|
-| `title-h1` | {{typography.title-h1.fontSize}} | {{typography.title-h1.lineHeight}} | {{typography.title-h1.letterSpacing}} | Page title. Once per page. |
-| `title-h2` | {{typography.title-h2.fontSize}} | {{typography.title-h2.lineHeight}} | {{typography.title-h2.letterSpacing}} | Section title. |
-| `title-h3` | {{typography.title-h3.fontSize}} | {{typography.title-h3.lineHeight}} | {{typography.title-h3.letterSpacing}} | Card title, subsection header. |
-| `title-h4` | {{typography.title-h4.fontSize}} | {{typography.title-h4.lineHeight}} | {{typography.title-h4.letterSpacing}} | Subsection header. |
-| `title-h5` | {{typography.title-h5.fontSize}} | {{typography.title-h5.lineHeight}} | {{typography.title-h5.letterSpacing}} | Small heading. |
-| `title-h6` | {{typography.title-h6.fontSize}} | {{typography.title-h6.lineHeight}} | {{typography.title-h6.letterSpacing}} | Minor heading. |
-| `label-xl` | {{typography.label-xl.fontSize}} | {{typography.label-xl.lineHeight}} | {{typography.label-xl.letterSpacing}} | Large labels, XL button text. |
-| `label-lg` | {{typography.label-lg.fontSize}} | {{typography.label-lg.lineHeight}} | {{typography.label-lg.letterSpacing}} | Large labels. |
-| `label-md` | {{typography.label-md.fontSize}} | {{typography.label-md.lineHeight}} | {{typography.label-md.letterSpacing}} | Default labels, button text, field labels. |
-| `label-sm` | {{typography.label-sm.fontSize}} | {{typography.label-sm.lineHeight}} | {{typography.label-sm.letterSpacing}} | Small labels, field labels. |
-| `label-xs` | {{typography.label-xs.fontSize}} | {{typography.label-xs.lineHeight}} | {{typography.label-xs.letterSpacing}} | Metadata, badges. |
-| `paragraph-xl` | {{typography.paragraph-xl.fontSize}} | {{typography.paragraph-xl.lineHeight}} | {{typography.paragraph-xl.letterSpacing}} | Large body text. |
-| `paragraph-lg` | {{typography.paragraph-lg.fontSize}} | {{typography.paragraph-lg.lineHeight}} | {{typography.paragraph-lg.letterSpacing}} | Large paragraphs. |
-| `paragraph-md` | {{typography.paragraph-md.fontSize}} | {{typography.paragraph-md.lineHeight}} | {{typography.paragraph-md.letterSpacing}} | Default body text. |
-| `paragraph-sm` | {{typography.paragraph-sm.fontSize}} | {{typography.paragraph-sm.lineHeight}} | {{typography.paragraph-sm.letterSpacing}} | Secondary body text, descriptions. |
-| `paragraph-xs` | {{typography.paragraph-xs.fontSize}} | {{typography.paragraph-xs.lineHeight}} | {{typography.paragraph-xs.letterSpacing}} | Fine print. |
+| Token | Size | Line height | Tracking | Phone step | Use for |
+|---|---|---|---|---|---|
+| `title-h1` | {{typography.title-h1.fontSize}} | {{typography.title-h1.lineHeight}} | {{typography.title-h1.letterSpacing}} | `{{typography.title-h1.phone}}` | Page title. Once per page. |
+| `title-h2` | {{typography.title-h2.fontSize}} | {{typography.title-h2.lineHeight}} | {{typography.title-h2.letterSpacing}} | `{{typography.title-h2.phone}}` | Section title. |
+| `title-h3` | {{typography.title-h3.fontSize}} | {{typography.title-h3.lineHeight}} | {{typography.title-h3.letterSpacing}} | `{{typography.title-h3.phone}}` | Card title, subsection header. |
+| `title-h4` | {{typography.title-h4.fontSize}} | {{typography.title-h4.lineHeight}} | {{typography.title-h4.letterSpacing}} | `{{typography.title-h4.phone}}` | Subsection header. |
+| `title-h5` | {{typography.title-h5.fontSize}} | {{typography.title-h5.lineHeight}} | {{typography.title-h5.letterSpacing}} | `{{typography.title-h5.phone}}` | Small heading. |
+| `title-h6` | {{typography.title-h6.fontSize}} | {{typography.title-h6.lineHeight}} | {{typography.title-h6.letterSpacing}} | `{{typography.title-h6.phone}}` | Minor heading. |
+| `label-xl` | {{typography.label-xl.fontSize}} | {{typography.label-xl.lineHeight}} | {{typography.label-xl.letterSpacing}} | `{{typography.label-xl.phone}}` | Large labels, XL button text. |
+| `label-lg` | {{typography.label-lg.fontSize}} | {{typography.label-lg.lineHeight}} | {{typography.label-lg.letterSpacing}} | `{{typography.label-lg.phone}}` | Large labels. |
+| `label-md` | {{typography.label-md.fontSize}} | {{typography.label-md.lineHeight}} | {{typography.label-md.letterSpacing}} | `{{typography.label-md.phone}}` | Default labels, button text, field labels. |
+| `label-sm` | {{typography.label-sm.fontSize}} | {{typography.label-sm.lineHeight}} | {{typography.label-sm.letterSpacing}} | `{{typography.label-sm.phone}}` | Small labels, field labels. |
+| `label-xs` | {{typography.label-xs.fontSize}} | {{typography.label-xs.lineHeight}} | {{typography.label-xs.letterSpacing}} | `{{typography.label-xs.phone}}` | Metadata, badges. |
+| `paragraph-xl` | {{typography.paragraph-xl.fontSize}} | {{typography.paragraph-xl.lineHeight}} | {{typography.paragraph-xl.letterSpacing}} | `{{typography.paragraph-xl.phone}}` | Large body text. |
+| `paragraph-lg` | {{typography.paragraph-lg.fontSize}} | {{typography.paragraph-lg.lineHeight}} | {{typography.paragraph-lg.letterSpacing}} | `{{typography.paragraph-lg.phone}}` | Large paragraphs. |
+| `paragraph-md` | {{typography.paragraph-md.fontSize}} | {{typography.paragraph-md.lineHeight}} | {{typography.paragraph-md.letterSpacing}} | `{{typography.paragraph-md.phone}}` | Default body text. |
+| `paragraph-sm` | {{typography.paragraph-sm.fontSize}} | {{typography.paragraph-sm.lineHeight}} | {{typography.paragraph-sm.letterSpacing}} | `{{typography.paragraph-sm.phone}}` | Secondary body text, descriptions. |
+| `paragraph-xs` | {{typography.paragraph-xs.fontSize}} | {{typography.paragraph-xs.lineHeight}} | {{typography.paragraph-xs.letterSpacing}} | `{{typography.paragraph-xs.phone}}` | Fine print. |
 
 ## Layout
 
@@ -187,7 +188,7 @@ drops them using references/component-matrix.md. Markers are stripped on output.
 - Radius: `{{components.button.radius}}`.
 - Gap between icon and text: `sm` ({{components.button.gap}}).
 - `primary` = solid `color.primary` background. Used for main action, **one per section**.
-- `secondary` = muted background with foreground text. Hover darkens to border color.
+- `secondary` = muted background with foreground text. Hover mixes a little foreground into the muted background (`color-mix(in srgb, color.muted 92%, color.foreground)`), never the border color.
 - `ghost` = transparent, border appears on hover. For low-priority actions.
 - Disabled: `opacity: 0.5`, `cursor: not-allowed`, `pointer-events: none`. All variants.
 - Focus: `ds-focus-visible` class — `outline: 2px solid color.primary`, `outline-offset: 2px`.
@@ -477,6 +478,7 @@ Before generating any UI, verify:
 - [ ] **Semantic tokens used, not raw values?** No `{{colors.primary}}` in markup — use `color.primary` or `var(--color-primary)`.
 - [ ] **WCAG AA checked?** All text passes 4.5:1 contrast. Placeholder text uses `muted-foreground`.
 - [ ] **H1 appears once?** Page has exactly one `title-h1`. Additional headings use H2+.
+- [ ] **Phone titles use their phone step?** Below `{{phone-below}}` the size comes from the size scale, and the heading level in the HTML stays the same.
 - [ ] **Radius values from scale?** No invented radius.
 - [ ] **Shadows for elevation only?** No decorative shadows.
 - [ ] **Typography categories respected?** Titles, labels and paragraphs each use their own assigned font. No mixing.

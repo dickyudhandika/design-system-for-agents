@@ -1,7 +1,8 @@
 /* ds4a Props panel: edits the preview's CSS variables live and copies the result out as overlay YAML.
    Inlined by build-preview.py after PAGE_JS. Token paths are overlay paths (`rounded.md`,
    `typography.title-h1.fontSize`, `components.button.gap`, ...) plus three panel-only roots:
-   `family.<group>` (the font of all titles, labels or paragraphs), `shadow.<name>` and `motion.<name>` (prose tables). */
+   `family.<group>` (the font of all titles, labels or paragraphs), `shadow.<name>` and `motion.<name>` (prose tables).
+   `typography.<step>.phone` holds a step name; the step's own name means one size and exports as `same`. */
 (() => {
   const D = JSON.parse(document.getElementById('ds-model').textContent);
   const root = document.documentElement, panel = document.getElementById('props');
@@ -9,6 +10,7 @@
   const all = (s, c = document) => [...c.querySelectorAll(s)];
   const slug = s => s.replace(/[^\w-]/g, '-');
   const LEN = /^(-?\d*\.?\d+)(px|r?em|%|m?s|deg)?$/;
+  const WIDTH = /^(?=.*[1-9])\d*\.?\d+(px|r?em)$/i;
   const BORDER = /^(\d*\.?\d+px) (solid|dashed|dotted|double) (.+)$/;
   const TYPE_PROPS = [['fontSize', 'Size'], ['fontWeight', 'Weight'], ['lineHeight', 'Line height'], ['letterSpacing', 'Letter spacing']];
   const FOUNDATIONS = [['color', 'Color'], ['typography', 'Typography'], ['spacing', 'Spacing'], ['radius', 'Radius'], ['elevation', 'Shadows and motion']];
@@ -32,6 +34,7 @@
     e.colors.forEach(([k, v]) => { b[(e.dark ? 'colors.dark.' : 'colors.') + k] = v; });
     ['rounded', 'spacing', 'shadow', 'motion'].forEach(g => e[g].forEach(([k, v]) => { b[`${g}.${k}`] = v; }));
     e.type.forEach(([n, spec]) => Object.entries(spec).forEach(([k, v]) => { b[`typography.${n}.${k}`] = v; }));
+    b['phone-below'] = e.phoneBelow;
     e.families.forEach(([key, stack]) => { b['family.' + key] = stack; });
     Object.entries(e.components).forEach(([c, ps]) => ps.forEach(([k, v]) => { b[`components.${c}.${k}`] = v; }));
   }
@@ -87,6 +90,29 @@
     const names = { rounded: 'radius', spacing: 'space', colors: 'color' };
     return v.replace(/\{\{\s*(rounded|spacing|colors)\.([\w-]+)\s*\}\}/g, (_, g, k) => `var(--${names[g]}-${k})`);
   }
+  // The Phone sample of a type row, in the markup typography() in build-preview.py gives it. A step with one size has none.
+  function phoneSample(row, n) {
+    const target = val(`typography.${n}.phone`), on = target !== n, meta = row.querySelector('.tmeta');
+    let box = row.querySelector('.tvariants');
+    if (on !== !!box) {
+      const values = row.querySelector('[data-live]'), sample = row.querySelector('.tsample');
+      row.classList.toggle('has-phone', on); values.classList.toggle('tval', on);
+      if (on) {
+        const info = (label, name, el) => h('div', { className: 'tinfo' }, h('span', { className: 'tlab' }, label), h('code', {}, name), el);
+        const copy = sample.cloneNode(true);
+        copy.style.cssText = 'font-weight:inherit;font-family:inherit';
+        box = h('div', { className: 'tvariants' }, h('div', { className: 'tvar' }, info('Computer', n, values), sample),
+          h('div', { className: 'tvar' }, info('Phone', target, h('span', { className: 'tval', 'data-live-phone': 'typography.' + n })),
+            h('div', { className: 'tphone', style: `font:var(--t-${n})` }, copy)));
+        row.append(box);
+      } else { meta.querySelector('code').after(values); row.append(sample); box.remove(); }
+    }
+    if (!on) return;
+    const live = box.querySelector('[data-live-phone]');
+    live.previousElementSibling.textContent = target;
+    live.textContent = TYPE_PROPS.map(([x]) => val(`typography.${x === 'fontWeight' ? n : target}.${x}`)).join(' · ');
+    box.querySelector('.tphone .tsample').className = `tsample t-${target} t-phone`;
+  }
   let applied = [];
   function paint() {
     const e = cur(), vars = {};
@@ -111,6 +137,8 @@
     applied.forEach(n => { if (!(n in vars)) root.style.removeProperty(n); });
     applied = Object.keys(vars);
     applied.forEach(n => root.style.setProperty(n, vars[n]));
+
+    e.type.forEach(([n]) => { const el = document.querySelector(`.tv[data-for="${root.dataset.tone}"] [data-prop="typography.${CSS.escape(n)}"]`); if (el) phoneSample(el, n); });
 
     // Copy buttons hand out the value on screen, edits included.
     all(`.tv[data-for="${root.dataset.tone}"] [data-prop] [data-copy]`).forEach(b => {
@@ -409,6 +437,14 @@
       sync() { parts.forEach(([, c]) => c.sync()); } };
   }
 
+  // Steps the current one can take on a phone: its own category, never a larger size.
+  const sizeOf = n => { const m = val(`typography.${n}.fontSize`).match(/^(\d*\.?\d+)(px|r?em)?$/); return m ? m[1] * (/em/.test(m[2]) ? 16 : 1) : null; };
+  function phoneSteps() {
+    const now = val(`typography.${step}.phone`), max = sizeOf(step), cat = n => n.split('-')[0];
+    const fits = n => n === now || cat(n) === cat(step) && (max === null || sizeOf(n) === null || sizeOf(n) <= max);
+    return [[step, 'Same size'], ...cur().type.map(([n]) => n).filter(n => n !== step && fits(n)).map(n => [n, `${n} · ${val(`typography.${n}.fontSize`)}`])];
+  }
+
   // ── Views ──
   const LABEL = { title: 'Titles', label: 'Labels', paragraph: 'Paragraphs', code: 'Code' };
   const famName = key => LABEL[key.replace(/-\d+$/, '')] || key;
@@ -443,8 +479,11 @@
         row(p + '.lineHeight', 'Line height', numberField('Line height', get('lineHeight'), put('lineHeight'), lh)),
         row(p + '.letterSpacing', 'Letter spacing', numberField('Letter spacing', get('letterSpacing'), put('letterSpacing'),
           px ? { min: -4, max: 4, step: .01 } : { min: -.1, max: .2, step: .001, unit: 'em' })),
+        row(p + '.phone', 'On a phone', wrap(selectField('On a phone', phoneSteps, get('phone'), put('phone')))),
       ];
-      return [group('Font', 'Each one sets every style in its group. Installed and Google Fonts work.', fams), group('Text style', null, [h('div', { className: 'pp-ctl' }, pick), ...rows])];
+      const below = row('phone-below', 'Phone width', textCtl('Phone width', () => val('phone-below'), v => set('phone-below', v.toLowerCase()), v => WIDTH.test(v), 'Not a width. Try 48rem or 768px.'));
+      return [group('Font', 'Each one sets every style in its group. Installed and Google Fonts work.', fams), group('Text style', null, [h('div', { className: 'pp-ctl' }, pick), ...rows]),
+        group('Phone', 'Narrower screens use the phone sizes.', below)];
     },
     spacing: () => [group('Scale', 'Layout spacing. Component padding and gaps are separate props under Components.', cur().spacing.map(([k]) => tokenRow('spacing.' + k, k, { min: 0, max: 96, unit: 'px' })))],
     radius: () => [group('Scale', 'Components linked to a step follow it.', cur().rounded.map(([k]) => {
@@ -494,7 +533,7 @@
       system, h('p', { className: 'pp-hint' }, 'Click any item that gets a blue outline to edit it.')),
     body, h('div', { className: 'pp-foot' }, status, copy, details),
     h('datalist', { id: 'pp-fonts' }, ['system-ui', 'Inter', 'Geist', 'DM Sans', 'Manrope', 'IBM Plex Sans', 'Work Sans', 'Space Grotesk', 'Fauna One', 'Newsreader', 'Playfair Display', 'JetBrains Mono', 'IBM Plex Mono'].map(f => h('option', { value: f }))));
-  const nameOf = p => p.startsWith('family.') ? `${famName(p.slice(7))} font` : p.replace(/^(colors\.dark|\w+)\./, '').replace(/\.(\w+)$/, (m, k) => ' ' + ((TYPE_PROPS.find(([x]) => x === k) || [0, k])[1]).toLowerCase());
+  const nameOf = p => p === 'phone-below' ? 'phone width' : /^typography\..+\.phone$/.test(p) ? `${p.slice(11, -6)} on a phone` : p.startsWith('family.') ? `${famName(p.slice(7))} font` : p.replace(/^(colors\.dark|\w+)\./, '').replace(/\.(\w+)$/, (m, k) => ' ' + ((TYPE_PROPS.find(([x]) => x === k) || [0, k])[1]).toLowerCase());
   let sayTimer;
   function say(t) { status.textContent = t; clearTimeout(sayTimer); sayTimer = setTimeout(tally, 6000); }
   function tally() {
@@ -588,7 +627,7 @@
       const [g, ...rest] = p.split('.');
       if (g === 'family') e.families.find(([key]) => key === rest[0])[2].forEach(n => put(['typography', n, 'fontFamily'], v));
       else if (tables[g]) { const k = rest.join('.'); tables[g].push(`| \`${k}\` | \`${v}\` | ${(e[g].find(([n]) => n === k) || [])[2] || ''} |`); }
-      else put([g, ...rest], v);
+      else put([g, ...rest], g === 'typography' && rest[1] === 'phone' && v === rest[0] ? 'same' : v);
     }
     const lines = (n, pad = '') => Object.entries(n).flatMap(([k, v]) => typeof v === 'string' ? `${pad}${k}: ${yaml(v)}` : [`${pad}${k}:`, ...lines(v, pad + '  ')]);
     const out = [e.scope === 'project'

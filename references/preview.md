@@ -49,8 +49,8 @@ Sections, in order:
 
 **Props panel** (right side; `scripts/preview-props.js` and `.css`, inlined at build):
 - Edits any token live: colors (picker, hex, contrast), fonts and all type steps
-  (size, weight, line height, letter spacing), spacing, radius, shadows, motion,
-  and every prop of the 13 components.
+  (size, weight, line height, letter spacing, phone step), the phone width,
+  spacing, radius, shadows, motion, and every prop of the 13 components.
 - Always open; there is no toggle. Areas that cannot be edited (the Overview color
   strip, Principles, Tokens) carry a "Preview only" tag.
 - Click an item on the page to select it, or use the dropdown. The panel follows
@@ -60,6 +60,9 @@ Sections, in order:
 - Titles, labels and paragraphs each have their own font field, even when they
   start on the same font. Single steps have no font field, on purpose. A group
   that already mixes fonts in the overlay shows one field per font.
+- **On a phone** picks the step a text style uses on a phone: "Same size", or a
+  step of its category that is not larger. The row gains or loses its Phone sample
+  to match. **Phone width** is `phone-below`; it changes no sample on the page.
 - The color picker is part of the panel, not the browser's popup. It stays open
   until Done, Esc, its swatch, or another picker; scrolling the page keeps it open.
 - Links stay live: `{{rounded.md}}` is emitted as `var(--radius-md)`, so changing a
@@ -76,7 +79,8 @@ Sections, in order:
 - Dark print: colors export under `colors.dark`; everything else is shared.
 - Props the preview does not draw sit under "No visible effect here".
 - The panel uses fixed styles, not tokens, so no edit can break it.
-- `toCss()` in the JS mirrors `tone_vars()` in the Python; change them together.
+- `toCss()` in the JS mirrors `tone_vars()` in the Python, and `phoneSample()` mirrors
+  the type rows of `typography()`; change them together.
 
 Features:
 - **Sidebar** with grouped navigation in three levels: an uppercase group label
