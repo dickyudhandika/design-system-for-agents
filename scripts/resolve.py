@@ -44,6 +44,7 @@ REQUIRED_COLORS = [
 ]
 PH = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 PHONE_FIELDS = ("fontSize", "lineHeight", "letterSpacing")
+TYPE_DEFAULTS = {"fontSize": "16px", "lineHeight": "normal", "letterSpacing": "normal", "fontWeight": "400"}
 DEFAULT_PHONE = {"title-h1": "title-h3", "title-h2": "title-h4"}
 DEFAULT_PHONE_BELOW = "48rem"
 
@@ -309,11 +310,12 @@ def phone_targets(tree):
 
 
 def phone_spec(step_spec, target_spec):
-    """The step's phone variation: target's size, line height and tracking; own family and weight."""
+    """The step's phone variation: target's size, line height and tracking; own family and weight.
+    A metric the target omits uses the target's default, matching CSS and the preview."""
     out = dict(step_spec)
-    for field in PHONE_FIELDS:
-        if target_spec and field in target_spec:
-            out[field] = target_spec[field]
+    if target_spec is not None:
+        for field in PHONE_FIELDS:
+            out[field] = target_spec.get(field, TYPE_DEFAULTS[field])
     return out
 
 

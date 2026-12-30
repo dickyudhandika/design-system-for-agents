@@ -235,16 +235,99 @@ class ApplyTests(Base):
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(css, encoding="utf-8")
             with redirect_stdout(io.StringIO()) as buf:
-                self.assertEqual(APPLY.check(self.project, out, tokens, False, phone), 0)
+                self.assertEqual(APPLY.check(self.project, out, tokens, False, phone, "48rem"), 0)
             self.assertIn("clean (", buf.getvalue())
             self.assertNotIn("drift:", buf.getvalue())
             self.assertNotIn("stale", buf.getvalue())
             self.assertNotIn("missing", buf.getvalue())
             out.write_text(css.replace("--text-title-h1: 32px;", "--text-title-h1: 30px;", 1), encoding="utf-8")
             with redirect_stdout(io.StringIO()) as buf:
-                APPLY.check(self.project, out, tokens, False, phone)
+                APPLY.check(self.project, out, tokens, False, phone, "48rem")
             self.assertIn("drift (phone): --text-title-h1", buf.getvalue())
             self.assertNotIn("drift: --text-title-h1", buf.getvalue())
+
+    def test_check_reports_phone_breakpoint_drift_in_both_outputs(self):
+        _, info = self.resolve()
+        texts = APPLY.layer_texts(LIB, "neutral", self.project / ".ds4a" / "project.md")
+        for tailwind, out_rel in ((False, APPLY.DEFAULT_OUT), (True, APPLY.THEME_OUT)):
+            tokens = APPLY.expected_tokens(info, texts, tailwind)
+            phone = APPLY.phone_tokens(info, tailwind)
+            css = APPLY.css_file(info, tokens, tailwind)
+            out = self.project / out_rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(css.replace("@media (width < 48rem)", "@media (width < 20rem)"), encoding="utf-8")
+            with redirect_stdout(io.StringIO()) as buf:
+                APPLY.check(self.project, out, tokens, False, phone, "48rem")
+            self.assertIn("drift (phone): breakpoint is 20rem", buf.getvalue())
+            out.write_text(css, encoding="utf-8")
+            write(self.project / ".ds4a" / "project.md",
+                  "---\ntone: neutral\ntype: dashboard\nphone-below: 40rem\n---\n")
+            _, info2 = self.resolve()
+            texts2 = APPLY.layer_texts(LIB, "neutral", self.project / ".ds4a" / "project.md")
+            tokens2 = APPLY.expected_tokens(info2, texts2, tailwind)
+            phone2 = APPLY.phone_tokens(info2, tailwind)
+            with redirect_stdout(io.StringIO()) as buf:
+                APPLY.check(self.project, out, tokens2, False, phone2, "40rem")
+            self.assertIn("drift (phone): breakpoint is 48rem", buf.getvalue())
+            write(self.project / ".ds4a" / "project.md", "---\ntone: neutral\ntype: dashboard\n---\n")
+
+    def test_check_still_checks_content_after_phone_block(self):
+        _, info = self.resolve()
+        texts = APPLY.layer_texts(LIB, "neutral", self.project / ".ds4a" / "project.md")
+        for tailwind, out_rel in ((False, APPLY.DEFAULT_OUT), (True, APPLY.THEME_OUT)):
+            tokens = APPLY.expected_tokens(info, texts, tailwind)
+            phone = APPLY.phone_tokens(info, tailwind)
+            css = APPLY.css_file(info, tokens, tailwind)
+            out = self.project / out_rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(css + "\n:root { --color-primary: #00ff00; --text-bogus: 3px; }\n", encoding="utf-8")
+            with redirect_stdout(io.StringIO()) as buf:
+                APPLY.check(self.project, out, tokens, False, phone, "48rem")
+            report = buf.getvalue()
+            self.assertIn("drift: --color-primary", report)
+            self.assertIn("stale: --text-bogus", report)
+            self.assertNotIn("clean (", report)
+
+    def test_check_flags_second_media_block(self):
+        _, info = self.resolve()
+        texts = APPLY.layer_texts(LIB, "neutral", self.project / ".ds4a" / "project.md")
+        for tailwind, out_rel in ((False, APPLY.DEFAULT_OUT), (True, APPLY.THEME_OUT)):
+            tokens = APPLY.expected_tokens(info, texts, tailwind)
+            phone = APPLY.phone_tokens(info, tailwind)
+            css = APPLY.css_file(info, tokens, tailwind)
+            out = self.project / out_rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(css + "\n@media (width < 30rem) { :root { --text-title-h1: 99px; } }\n",
+                           encoding="utf-8")
+            with redirect_stdout(io.StringIO()) as buf:
+                self.assertEqual(APPLY.check(self.project, out, tokens, True, phone, "48rem"), 1)
+            self.assertIn("stale (media): unexpected @media", buf.getvalue())
+
+    def test_apply_phone_target_missing_line_height_uses_normal(self):
+        lib = self.project / "lib"
+        shutil.copytree(LIB, lib)
+        tone_path = lib / "tones" / "neutral.md"
+        text = tone_path.read_text(encoding="utf-8")
+        text, changed = re.subn(r"(  title-h3:\n(?:    [^\n]+\n)*?)    lineHeight: [^\n]+\n", r"\1", text, count=1)
+        self.assertEqual(changed, 1)
+        tone_path.write_text(text, encoding="utf-8")
+        core_path = lib / "core.md"
+        core_path.write_text(core_path.read_text(encoding="utf-8").replace(
+            "{{typography.title-h3.lineHeight}}", "normal"), encoding="utf-8")
+        _, info = R.resolve(lib, "neutral", self.project / ".ds4a" / "project.md", "dashboard")
+        texts = APPLY.layer_texts(lib, "neutral", self.project / ".ds4a" / "project.md")
+        plain = APPLY.phone_tokens(info, False)
+        tailwind = APPLY.phone_tokens(info, True)
+        self.assertEqual(plain["--text-title-h1--leading"], "normal")
+        self.assertEqual(tailwind["--text-title-h1--line-height"], "normal")
+        self.assertIn("--text-title-h1--leading: normal;",
+                      APPLY.css_file(info, APPLY.expected_tokens(info, texts, False), False))
+        entries = [build_preview.make_entry(lib, "project", "neutral · this project", "neutral",
+                                           self.project / ".ds4a" / "project.md", "dashboard")]
+        page = build_preview.build(entries, "dashboard", R.read_layer(lib / "core.md")[1],
+                                   R.load_matrix(ROOT / "references" / "component-matrix.md")[0],
+                                   SPEC.load(self.project), set())
+        self.assertIn("32px · 600 · normal · -0.01em", page)
 
     def test_apply_phone_override_below_and_one_hop(self):
         write(self.project / ".ds4a" / "project.md",
@@ -294,9 +377,11 @@ class PreviewTests(Base):
         self.assertIn('class="trow has-phone"', page)
         self.assertIn(">Computer<", page)
         self.assertIn(">Phone<", page)
-        self.assertIn("Phone</span><code>title-h5</code>", page)
-        self.assertIn('data-live="typography.title-h5"', page)
-        self.assertIn('class="tsample t-title-h5 t-phone"', page)
+        self.assertIn('Phone</span><code>title-h5</code><span class="tval" data-live-phone="typography.title-h1">',
+                      page)
+        self.assertIn('<div class="tphone" style="font:var(--t-title-h1)">', page)
+        self.assertIn('<div class="tsample t-title-h5 t-phone" style="font-weight:inherit;font-family:inherit">',
+                      page)
         self.assertEqual(page.count("color-mix(in srgb,var(--color-muted) 92%,var(--color-foreground))"), 2)
         self.assertNotIn(".btn-secondary.is-hover{background:var(--color-border)}", page)
         self.assertNotIn(".btn-secondary:hover{background:var(--color-border)}", page)
@@ -308,6 +393,21 @@ class PreviewTests(Base):
         self.assertEqual(specs["title-h1"]["phone"], "title-h5")
         self.assertEqual(specs["title-h2"]["phone"], "title-h4")
         self.assertEqual(specs["title-h3"]["phone"], "title-h3")
+
+    def test_phone_sample_inherits_step_weight_and_prints_it(self):
+        write(self.project / ".ds4a" / "project.md",
+              "---\ntone: neutral\ntype: dashboard\ntypography:\n  title-h1:\n    fontWeight: 800\n---\n")
+        entries = [build_preview.make_entry(LIB, "project", "neutral · this project", "neutral",
+                                           self.project / ".ds4a" / "project.md", "dashboard")]
+        core_body = R.read_layer(LIB / "core.md")[1]
+        matrix = R.load_matrix(ROOT / "references" / "component-matrix.md")[0]
+        page = build_preview.build(entries, "dashboard", core_body, matrix, SPEC.load(self.project), set())
+        self.assertIn('<div class="tphone" style="font:var(--t-title-h1)">', page)
+        self.assertIn('<div class="tsample t-title-h3 t-phone" style="font-weight:inherit;font-family:inherit">',
+                      page)
+        self.assertNotIn('style="font-family:var(--ff-title);font-weight:800"', page)
+        self.assertIn('Phone</span><code>title-h3</code><span class="tval" '
+                      'data-live-phone="typography.title-h1">32px · 800 · 1.2 · -0.01em</span>', page)
 
 
 class HoverContrastTests(Base):

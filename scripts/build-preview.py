@@ -346,20 +346,20 @@ def typography(e):
             continue
         tspec = specs[target]
         tg = tspec.get
-        tvalues = (f'{esc(tg("fontSize", ""))} · {esc(tg("fontWeight", ""))} · {esc(tg("lineHeight", ""))} · '
-                   f'{esc(tg("letterSpacing", ""))}')
-        style = f"font-weight:{esc(spec.get('fontWeight', '400'))}"
-        if n in ff_by_step:
-            style = f"font-family:var(--ff-{ff_by_step[n]});" + style
+        td = R.TYPE_DEFAULTS
+        tvalues = (f'{esc(tg("fontSize", td["fontSize"]))} · {esc(g("fontWeight", td["fontWeight"]))} · '
+                   f'{esc(tg("lineHeight", td["lineHeight"]))} · {esc(tg("letterSpacing", td["letterSpacing"]))}')
         out.append(f'<div class="trow has-phone" data-s="type" data-prop="typography.{esc(n)}">'
                    f'<div class="tmeta"><code>{esc(n)}</code>{copy_btn(shorthand, f"Copy {n} font shorthand")}</div>'
                    f'<div class="tvariants">'
                    f'<div class="tvar"><div class="tinfo"><span class="tlab">Computer</span><code>{esc(n)}</code>'
-                   f'<span data-live="typography.{esc(n)}">{values}</span></div>'
+                   f'<span class="tval" data-live="typography.{esc(n)}">{values}</span></div>'
                    f'<div class="tsample t-{esc(n)}">{sample}</div></div>'
                    f'<div class="tvar"><div class="tinfo"><span class="tlab">Phone</span><code>{esc(target)}</code>'
-                   f'<span data-live="typography.{esc(target)}">{tvalues}</span></div>'
-                   f'<div class="tsample t-{esc(target)} t-phone" style="{style}">{sample}</div></div>'
+                   f'<span class="tval" data-live-phone="typography.{esc(n)}">{tvalues}</span></div>'
+                   f'<div class="tphone" style="font:var(--t-{esc(n)})">'
+                   f'<div class="tsample t-{esc(target)} t-phone" style="font-weight:inherit;font-family:inherit">'
+                   f'{sample}</div></div></div>'
                    "</div></div>")
     return "".join(out)
 
@@ -910,12 +910,13 @@ section>.eyebrow{margin:0}
 .tmeta code{display:block;font-size:13px;color:var(--color-foreground)}
 .tmeta span{@t(paragraph-xs);color:var(--color-muted-foreground)}
 .tvariants{display:flex;flex-direction:column;gap:var(--space-md);min-width:0}
-.tvar{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:var(--space-sm) var(--space-xl);align-items:baseline;min-width:0}
+.tvar{display:flex;flex-direction:column;gap:var(--space-xs);min-width:0}
 .tvar+.tvar{padding-top:var(--space-md);border-top:1px dashed var(--color-border)}
-.tlab{display:block;@t(label-xs);color:var(--color-muted-foreground);margin-bottom:2px}
-.tinfo{min-width:0}
-.tinfo code{display:inline;font-size:13px;color:var(--color-foreground)}
-.tinfo span{display:block;@t(paragraph-xs);color:var(--color-muted-foreground);overflow-wrap:anywhere}
+.tinfo{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-xs) var(--space-sm);min-width:0}
+.tlab{@t(label-xs);color:var(--color-muted-foreground)}
+.tinfo code{font-size:13px;color:var(--color-foreground)}
+.tinfo .tval{@t(paragraph-xs);color:var(--color-muted-foreground);overflow-wrap:anywhere;min-width:0}
+.tphone{min-width:0}
 /* The padding keeps descenders inside the clip box at tight line heights. */
 .tsample{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-block:.3em;margin-block:-.3em}
 /* spacing, radius, elevation */
@@ -1185,7 +1186,6 @@ section>.eyebrow{margin:0}
 @media (max-width:600px){
   .ribbon{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tsample{white-space:normal;overflow:visible;text-overflow:clip}
-  .tvar{grid-template-columns:minmax(0,1fr);gap:var(--space-xs)}
 }
 @media (max-width:470px){
   .g3>:last-child{grid-column:1/-1}

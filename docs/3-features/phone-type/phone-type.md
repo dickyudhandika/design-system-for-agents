@@ -3,7 +3,7 @@
 
 *Rev 2026-12-30. Task: BACKEND4.*
 
-**Status:** built
+**Status:** done
 
 ---
 
@@ -30,12 +30,17 @@ breakpoint and the phone size below it.
   size warns as well.
 - **Apply.** Both outputs append `@media (width < <phone-below>) { :root { ... } }`
   after the main block, overriding only the size, line-height and tracking
-  variables that change. In Tailwind output this sits outside `@theme`;
-  `--check` verifies these values separately from the computer values.
+  variables that change (a metric the target omits uses its default, such as
+  `normal`). In Tailwind output this sits outside `@theme`; `--check` verifies
+  these values separately from the computer values, checks the breakpoint, and
+  keeps checking text after the block and any further `@media` blocks.
 - **Preview.** A step whose phone version differs shows both samples labelled
   "Computer" and "Phone", with the step name and values each uses. The phone
-  sample and its live values follow the target step. The Props panel data
-  carries the effective `phone` per step and `phone-below`.
+  sample uses the target's size, line height and tracking through its CSS
+  variables and inherits the step's weight and family, so panel edits update
+  it. Its printed line is marked `data-live-phone="typography.<step>"` for the
+  UI panel to repaint; the Props panel data carries the effective `phone` per
+  step and `phone-below`.
 - **Secondary hover.** The preview's Secondary button hover mixes `muted` with
   about 8% `foreground` instead of using `border`, so it darkens light tones
   and lightens dark ones and keeps text at 4.5:1.

@@ -84,7 +84,9 @@ Writes nothing. Reports:
 3. **Stale** — the file has a variable the layers no longer produce.
    Phone overrides in the `@media` block are checked separately from the
    computer values, so the same variable name in both places is not drift,
-   stale or a duplicate.
+   stale or a duplicate. The `@media` breakpoint is checked against
+   `phone-below`, text after the phone block is still checked, and any further
+   `@media` block is flagged.
 4. **Candidates** — hardcoded `#hex` and `px` values in `src/` (and `app/`,
    `components/`, `pages/`, `styles/`) that exactly match a token. These are
    migration candidates, not errors: the code may be intentionally outside the
