@@ -1,7 +1,7 @@
 # Phone type
 > Two type variations, computer and phone, with the HTML level unchanged.
 
-*Rev 2026-12-30. Tasks: BACKEND4, UI3, BACKEND6.*
+*Rev 2026-12-30. Tasks: BACKEND4, UI3, BACKEND6, UI4.*
 
 **Status:** done
 
@@ -60,13 +60,16 @@ breakpoint and the phone size below it.
   wrap at every width and size instead of truncating, and section headings wrap,
   so `title-h3` at 80px causes no sideways scroll on a narrow screen.
 - **Props panel.** Typography → Text style has **On a phone**: "Same size", or a
-  step of the same category that is not larger. Built rows always carry both
-  samples; the panel updates the existing Phone sample in place (UI4) instead of
-  adding or removing the row. The Phone group has **Phone width** (`phone-below`):
-  a px, rem or em length above zero. Copy changes writes `phone: <step>`, or
-  `phone: same` for one size, and `phone-below` as a top-level key.
+  step of the same category that is not larger. Rows always carry both samples;
+  the panel updates the Phone step name, values and sample in place. A phone size
+  under the readable limit shows a hint and is not blocked, also for "Same size".
+  The Phone group has **Phone width** (`phone-below`): a px, rem or em length above
+  zero. Copy changes writes `phone: <step>`, or `phone: same` for one size, and
+  `phone-below` as a top-level key. When a size edit would move a default phone
+  step on the next build, it also writes the step the panel shows.
 - **Rules.** The size scale in `DESIGN.md` has a Phone step column, and the
-  Typography rules say the heading level never changes.
+  Typography rules state the default steps, the two readable limits, and that the
+  heading level never changes.
 - **Secondary hover.** The preview's Secondary button hover mixes `muted` with
   about 8% `foreground` instead of using `border`, so it darkens light tones
   and lightens dark ones and keeps text at 4.5:1.
@@ -80,7 +83,7 @@ breakpoint and the phone size below it.
 | `scripts/blend.py` | BACKEND | Keeps `phone-below` and step `phone` when adopting a `DESIGN.md` |
 | `scripts/build-preview.py` | BACKEND | Typography section, model data, hover CSS |
 | `library/core.md` | UI | Typography rule, Phone step column, pre-flight line, Secondary hover rule |
-| `scripts/preview-props.js` | UI | Phone controls, live repaint, `phoneSample()` mirrors the type rows of `typography()` |
+| `scripts/preview-props.js` | UI | Phone controls and hint, live repaint; `phoneMin()` and `defaultPhone()` mirror `resolve.py` |
 
 ## 4. Decisions
 
@@ -89,5 +92,4 @@ breakpoint and the phone size below it.
 - **Phone is metadata on the step** — no new type tokens or HTML variants are
   created; the phone version reuses another step's metrics.
 - **Every step ships with both samples** — rows always use the two-sample
-  markup; the panel updates the Phone line and sample in place (UI4) instead of
-  adding or removing the row.
+  markup; the panel only updates the Phone line and sample in place.

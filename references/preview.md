@@ -61,8 +61,12 @@ Sections, in order:
   start on the same font. Single steps have no font field, on purpose. A group
   that already mixes fonts in the overlay shows one field per font.
 - **On a phone** picks the step a text style uses on a phone: "Same size", or a
-  step of its category that is not larger. The row gains or loses its Phone sample
-  to match. **Phone width** is `phone-below`; it changes no sample on the page.
+  step of its category that is not larger. The row keeps both samples and the Phone
+  one follows. A phone size under the readable limit (16px for `paragraph-xl`, `-lg`
+  and `-md`, 14px for the rest) shows a hint and stays allowed. **Phone width** is
+  `phone-below`; it changes no sample on the page.
+- A size edit can move a default phone step on the next build. Copy changes then
+  also writes `phone` for that step, so the build matches the page.
 - The color picker is part of the panel, not the browser's popup. It stays open
   until Done, Esc, its swatch, or another picker; scrolling the page keeps it open.
 - Links stay live: `{{rounded.md}}` is emitted as `var(--radius-md)`, so changing a
@@ -79,8 +83,9 @@ Sections, in order:
 - Dark print: colors export under `colors.dark`; everything else is shared.
 - Props the preview does not draw sit under "No visible effect here".
 - The panel uses fixed styles, not tokens, so no edit can break it.
-- `toCss()` in the JS mirrors `tone_vars()` in the Python, and `phoneSample()` mirrors
-  the type rows of `typography()`; change them together.
+- `toCss()` in the JS mirrors `tone_vars()` in the Python, `phoneSample()` updates the
+  type rows of `typography()`, and `phoneMin()` and `defaultPhone()` mirror the limits
+  and default steps in `resolve.py`; change them together.
 
 Features:
 - **Sidebar** with grouped navigation in three levels: an uppercase group label

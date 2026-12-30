@@ -71,7 +71,8 @@ drops them using references/component-matrix.md. Markers are stripped on output.
 - **Weights come from the tokens.** Don't introduce weights outside the scale.
 - **Letter spacing is negative or zero, never positive.** Large headings tighten; small text (12px class) has no tracking. Don't override — the values are calibrated per size.
 - **Line height tightens for titles, relaxes for paragraphs.** Don't mix.
-- **A title can take a smaller step on a phone. Its heading level never changes.** Below `{{phone-below}}`, a step takes the size, line height and tracking of its phone step in the table below, and keeps its own font and weight. An `h1` stays an `h1` in the HTML. A step that names itself has one size everywhere. Don't invent other phone sizes.
+- **Every text style has a computer size and a phone size. The heading level never changes.** Below `{{phone-below}}`, a step takes the size, line height and tracking of its phone step in the table below, and keeps its own font and weight. An `h1` stays an `h1` in the HTML. A step that names itself has one size everywhere. Don't invent other phone sizes.
+- **By default, titles go down two steps on a phone (`title-h5` one), labels and paragraphs one.** A default never takes `paragraph-xl`, `paragraph-lg` or `paragraph-md` below 16px, or any other step below 14px; that step keeps its own size.
 
 ### Size scale
 
@@ -478,7 +479,7 @@ Before generating any UI, verify:
 - [ ] **Semantic tokens used, not raw values?** No `{{colors.primary}}` in markup — use `color.primary` or `var(--color-primary)`.
 - [ ] **WCAG AA checked?** All text passes 4.5:1 contrast. Placeholder text uses `muted-foreground`.
 - [ ] **H1 appears once?** Page has exactly one `title-h1`. Additional headings use H2+.
-- [ ] **Phone titles use their phone step?** Below `{{phone-below}}` the size comes from the size scale, and the heading level in the HTML stays the same.
+- [ ] **Every text style uses its phone step?** Below `{{phone-below}}`, titles, labels and paragraphs take their phone size from the size scale. The heading level in the HTML stays the same.
 - [ ] **Radius values from scale?** No invented radius.
 - [ ] **Shadows for elevation only?** No decorative shadows.
 - [ ] **Typography categories respected?** Titles, labels and paragraphs each use their own assigned font. No mixing.

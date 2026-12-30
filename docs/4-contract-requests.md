@@ -12,7 +12,7 @@ When BACKEND ships it, tick the box and add the endpoint/field/commit. Never use
 
 ## Open
 
-_none_
+- [ ] The preview's `ds-model` carries each step's default phone step rule and readable limit (or a test keeps `phoneMin()` and `defaultPhone()` in `scripts/preview-props.js` equal to `phone_min_px()` and `default_phone_target()`) — requested by UI4 · 2026-12-30 · Props panel hint and Copy changes
 
 ## Done
 

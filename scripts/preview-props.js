@@ -90,28 +90,12 @@
     const names = { rounded: 'radius', spacing: 'space', colors: 'color' };
     return v.replace(/\{\{\s*(rounded|spacing|colors)\.([\w-]+)\s*\}\}/g, (_, g, k) => `var(--${names[g]}-${k})`);
   }
-  // The Phone sample of a type row, in the markup typography() in build-preview.py gives it. A step with one size has none.
+  // Repaints the Phone sample typography() in build-preview.py gives every type row: the step it uses, its values, its size.
   function phoneSample(row, n) {
-    const target = val(`typography.${n}.phone`), on = target !== n, meta = row.querySelector('.tmeta');
-    let box = row.querySelector('.tvariants');
-    if (on !== !!box) {
-      const values = row.querySelector('[data-live]'), sample = row.querySelector('.tsample');
-      row.classList.toggle('has-phone', on); values.classList.toggle('tval', on);
-      if (on) {
-        const info = (label, name, el) => h('div', { className: 'tinfo' }, h('span', { className: 'tlab' }, label), h('code', {}, name), el);
-        const copy = sample.cloneNode(true);
-        copy.style.cssText = 'font-weight:inherit;font-family:inherit';
-        box = h('div', { className: 'tvariants' }, h('div', { className: 'tvar' }, info('Computer', n, values), sample),
-          h('div', { className: 'tvar' }, info('Phone', target, h('span', { className: 'tval', 'data-live-phone': 'typography.' + n })),
-            h('div', { className: 'tphone', style: `font:var(--t-${n})` }, copy)));
-        row.append(box);
-      } else { meta.querySelector('code').after(values); row.append(sample); box.remove(); }
-    }
-    if (!on) return;
-    const live = box.querySelector('[data-live-phone]');
+    const target = val(`typography.${n}.phone`), live = row.querySelector('[data-live-phone]');
     live.previousElementSibling.textContent = target;
     live.textContent = TYPE_PROPS.map(([x]) => val(`typography.${x === 'fontWeight' ? n : target}.${x}`)).join(' · ');
-    box.querySelector('.tphone .tsample').className = `tsample t-${target} t-phone`;
+    row.querySelector('.tphone .tsample').className = `tsample t-${target} t-phone`;
   }
   let applied = [];
   function paint() {
@@ -437,12 +421,32 @@
       sync() { parts.forEach(([, c]) => c.sync()); } };
   }
 
+  const sizeOf = (n, get = val) => { const m = (get(`typography.${n}.fontSize`) || '').match(/^(\d*\.?\d+)(px|r?em)?$/); return m ? m[1] * (/em/.test(m[2]) ? 16 : 1) : null; };
+  // Mirrors phone_min_px() and default_phone_target() in resolve.py.
+  const phoneMin = n => /^paragraph-(xl|lg|md)$/.test(n) ? 16 : 14;
+  function defaultPhone(n, get) {
+    const [cat, size] = n.split('-'), scale = cat === 'title' ? ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] : /^(label|paragraph)$/.test(cat) ? ['xl', 'lg', 'md', 'sm', 'xs'] : [];
+    const i = scale.indexOf(size), to = `${cat}-${scale[Math.min(i + (cat === 'title' ? 2 : 1), scale.length - 1)]}`;
+    if (i < 0 || !cur().type.some(([x]) => x === to)) return n;
+    const own = sizeOf(n, get), phone = sizeOf(to, get);
+    if (phone !== null && phone < phoneMin(n)) return n;
+    return own === null || phone === null ? (cat === 'title' ? to : n) : phone < own ? to : n;
+  }
   // Steps the current one can take on a phone: its own category, never a larger size.
-  const sizeOf = n => { const m = val(`typography.${n}.fontSize`).match(/^(\d*\.?\d+)(px|r?em)?$/); return m ? m[1] * (/em/.test(m[2]) ? 16 : 1) : null; };
   function phoneSteps() {
     const now = val(`typography.${step}.phone`), max = sizeOf(step), cat = n => n.split('-')[0];
     const fits = n => n === now || cat(n) === cat(step) && (max === null || sizeOf(n) === null || sizeOf(n) <= max);
     return [[step, 'Same size'], ...cur().type.map(([n]) => n).filter(n => n !== step && fits(n)).map(n => [n, `${n} · ${val(`typography.${n}.fontSize`)}`])];
+  }
+
+  function phoneRow(p) {
+    const pick = selectField('On a phone', phoneSteps, () => val(p), v => set(p, v)), hint = h('p', { className: 'pp-hint', id: 'pp-phone-hint' });
+    pick.el.setAttribute('aria-describedby', hint.id);
+    return row(p, 'On a phone', [wrap(pick), { el: hint, sync() {
+      const n = val(p), size = sizeOf(n), min = phoneMin(step);
+      hint.hidden = size === null || size >= min;
+      hint.textContent = hint.hidden ? '' : `${val(`typography.${n}.fontSize`)} is small for a phone. ${min}px or more is easier to read.`;
+    } }]);
   }
 
   // ── Views ──
@@ -479,7 +483,7 @@
         row(p + '.lineHeight', 'Line height', numberField('Line height', get('lineHeight'), put('lineHeight'), lh)),
         row(p + '.letterSpacing', 'Letter spacing', numberField('Letter spacing', get('letterSpacing'), put('letterSpacing'),
           px ? { min: -4, max: 4, step: .01 } : { min: -.1, max: .2, step: .001, unit: 'em' })),
-        row(p + '.phone', 'On a phone', wrap(selectField('On a phone', phoneSteps, get('phone'), put('phone')))),
+        phoneRow(p + '.phone'),
       ];
       const below = row('phone-below', 'Phone width', textCtl('Phone width', () => val('phone-below'), v => set('phone-below', v.toLowerCase()), v => WIDTH.test(v), 'Not a width. Try 48rem or 768px.'));
       return [group('Font', 'Each one sets every style in its group. Installed and Google Fonts work.', fams), group('Text style', null, [h('div', { className: 'pp-ctl' }, pick), ...rows]),
@@ -629,6 +633,11 @@
       else if (tables[g]) { const k = rest.join('.'); tables[g].push(`| \`${k}\` | \`${v}\` | ${(e[g].find(([n]) => n === k) || [])[2] || ''} |`); }
       else put([g, ...rest], g === 'typography' && rest[1] === 'phone' && v === rest[0] ? 'same' : v);
     }
+    // A new size can move a default phone step on the next build. Write the step shown here, so the build matches the page.
+    e.type.forEach(([n]) => {
+      const p = `typography.${n}.phone`, next = defaultPhone(n, val);
+      if (!(p in mine()) && next !== val(p) && next !== defaultPhone(n, x => base[e.scope][x])) put(['typography', n, 'phone'], val(p) === n ? 'same' : val(p));
+    });
     const lines = (n, pad = '') => Object.entries(n).flatMap(([k, v]) => typeof v === 'string' ? `${pad}${k}: ${yaml(v)}` : [`${pad}${k}:`, ...lines(v, pad + '  ')]);
     const out = [e.scope === 'project'
       ? (e.overlay ? 'Apply these design changes to `.ds4a/project.md`.' : `Apply these design changes to \`.ds4a/project.md\` (create it with \`tone: ${e.tone}\` if it does not exist).`)
