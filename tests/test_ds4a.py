@@ -195,6 +195,49 @@ class ResolveTests(Base):
         })
         self.assertEqual(warns, [])
 
+    def test_title_default_limit_applies_when_computer_size_is_unknown(self):
+        def targets(sizes):
+            typo = {n: {"fontSize": R.Leaf(s)} for n, s in sizes.items()}
+            return R.phone_targets({"typography": typo})
+
+        t, warns = targets({
+            "title-h5": "clamp(1.25rem, 2vw, 1.5rem)", "title-h6": "12px",
+        })
+        self.assertEqual(t["title-h5"], "title-h5")
+        self.assertEqual(warns, [])
+        t, _ = targets({
+            "title-h5": "clamp(1.25rem, 2vw, 1.5rem)", "title-h6": "0.75rem",
+        })
+        self.assertEqual(t["title-h5"], "title-h5")
+        t, _ = targets({"label-sm": "clamp(1rem, 2vw, 1.2rem)", "label-xs": "0.8rem"})
+        self.assertEqual(t["label-sm"], "label-sm")
+        t, _ = targets({
+            "title-h5": "clamp(1.25rem, 2vw, 1.5rem)", "title-h6": "0.875rem",
+        })
+        self.assertEqual(t["title-h5"], "title-h6")
+        t, warns = targets({
+            "title-h1": "48px", "title-h3": "calc(1rem + 2vw)",
+            "label-md": "16px", "label-sm": "clamp(0.75rem, 2vw, 1rem)",
+            "paragraph-lg": "18px", "paragraph-md": "calc(1rem + 1px)",
+        })
+        self.assertEqual(t["title-h1"], "title-h3")
+        self.assertEqual(t["label-md"], "label-md")
+        self.assertEqual(t["paragraph-lg"], "paragraph-lg")
+        self.assertEqual(warns, [])
+        t, warns = targets({
+            "title-h1": "clamp(1rem, 2vw, 3rem)", "title-h3": "calc(1rem + 1vw)",
+        })
+        self.assertEqual(t["title-h1"], "title-h3")
+        self.assertEqual(warns, [])
+        write(self.project / ".ds4a" / "project.md",
+              "---\ntone: neutral\ntype: dashboard\ntypography:\n"
+              "  title-h5:\n    fontSize: \"clamp(1.25rem, 2vw, 1.5rem)\"\n"
+              "  title-h6:\n    fontSize: 12px\n---\n")
+        _, info = self.resolve()
+        self.assertEqual(info["phone"]["title-h5"], "title-h5")
+        self.assertEqual(info["phone_warnings"], [])
+        self.assertNotIn("--text-title-h5", APPLY.phone_tokens(info, False))
+
     def test_explicit_phone_below_limit_wins_and_warns_once(self):
         write(self.project / ".ds4a" / "project.md",
               "---\ntone: neutral\ntype: dashboard\ntypography:\n"
@@ -741,6 +784,32 @@ class BlendTests(Base):
         self.assertEqual(info["phone"]["title-h1"], "title-h5")
         self.assertEqual(info["phone"]["title-h2"], "title-h5")
         self.assertEqual(info["phone"]["title-h3"], "title-h3")
+
+    def test_adopt_ignores_non_step_phone_cells_in_size_scale(self):
+        write(self.project / "DESIGN.md",
+              "---\ntone: neutral\n---\n\n# Hand-written\n\n## Typography\n\n### Size scale\n\n"
+              "| Token | Size | Line height | Tracking | Phone |\n|---|---|---|---|---|\n"
+              "| `title-h1` | 48px | 1.1 | -0.02em | 32px |\n"
+              "| `title-h2` | 40px | 1.15 | -0.02em | — |\n"
+              "| `title-h3` | 32px | 1.2 | -0.01em | `title-h4` |\n"
+              "| `title-h4` | 24px | 1.3 | -0.01em | `same` |\n"
+              "| `title-h5` | 20px | 1.4 | 0 | bogus |\n")
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            sys.argv = ["blend.py", "--project", str(self.project), "--library", str(LIB), "--adopt"]
+            self.assertEqual(BLEND.main(), 0)
+        overlay = (self.project / ".ds4a" / "project.md").read_text(encoding="utf-8")
+        self.assertNotIn("phone: 32px", overlay)
+        self.assertNotIn("phone: \"—\"", overlay)
+        self.assertNotIn("bogus", overlay)
+        self.assertIn('phone: "title-h4"', overlay)
+        self.assertIn('phone: "same"', overlay)
+        _, info = R.resolve(LIB, "neutral", self.project / ".ds4a" / "project.md", None)
+        self.assertEqual(info["phone_warnings"], [])
+        self.assertEqual(info["phone"]["title-h1"], "title-h3")
+        self.assertEqual(info["phone"]["title-h2"], "title-h4")
+        self.assertEqual(info["phone"]["title-h3"], "title-h4")
+        self.assertEqual(info["phone"]["title-h4"], "title-h4")
+        self.assertEqual(info["phone"]["title-h5"], "title-h6")
 
     def test_adopt_keeps_existing_overlay_phone_below(self):
         write(self.project / ".ds4a" / "project.md", "---\ntone: neutral\nphone-below: 40rem\n---\n")

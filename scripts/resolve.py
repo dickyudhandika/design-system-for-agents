@@ -304,9 +304,11 @@ def default_phone_target(step, steps, typo):
     if target == step or target not in steps:
         return step
     comp_px, phone_px = _font_px(typo[step]), _font_px(typo[target])
+    if phone_px is not None and phone_px < phone_min_px(step):
+        return step
     if comp_px is None or phone_px is None:
         return target if step.split("-")[0] == "title" else step
-    if phone_px >= comp_px or phone_px < phone_min_px(step):
+    if phone_px >= comp_px:
         return step
     return target
 

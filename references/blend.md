@@ -44,10 +44,12 @@ python3 <skill>/scripts/blend.py --project . --prefer doc        # keep doc valu
 
 Doc frontmatter under `colors`, `typography`, `rounded`, `spacing`,
 `components`, plus top-level `phone-below`; each typography step's `phone` is
-kept from frontmatter or from the `Phone step` column of the size scale. Also
-the token tables under `## Colors` (Token/Value/Role), `## Typography` →
-`### Size scale`, `## Layout` → `### Spacing system`, and `## Shapes` →
-`### Radius scale`. An existing overlay's `phone-below` wins over the doc's.
+kept from frontmatter or from the `Phone step` column of the size scale, where
+only `same` or the name of a typography step is taken (any other cell is
+ignored, so the default applies). Also the token tables under `## Colors`
+(Token/Value/Role), `## Typography` → `### Size scale`, `## Layout` →
+`### Spacing system`, and `## Shapes` → `### Radius scale`. An existing
+overlay's `phone-below` wins over the doc's.
 
 Code: CSS custom properties (`--color-*`, `--spacing-*`, `--radius-*`,
 `--font-size-*`) in `globals.css`, `tokens.css`, `@theme`, and other CSS files;

@@ -84,7 +84,7 @@ def table_rows(section, header_word=None):
     return rows
 
 
-def doc_tokens(fm, body):
+def doc_tokens(fm, body, valid_steps=None):
     """Token groups from frontmatter plus the doc's markdown tables."""
     out = {g: {} for g in TOKEN_GROUPS}
     for g in TOKEN_GROUPS:
@@ -107,7 +107,8 @@ def doc_tokens(fm, body):
 
     typ = sections.get("Typography", "")
     m = re.search(r"(?ms)^### Size scale\s*$(.*?)(?=^#{2,3} |\Z)", typ)
-    phone_col = None
+    phone_col, rows = None, []
+    steps_known = set(out["typography"]) | set(valid_steps or ())
     for line in (m.group(1) if m else "").split("\n"):
         if not line.startswith("|"):
             continue
@@ -118,6 +119,9 @@ def doc_tokens(fm, body):
             continue
         if len(cells) < 4 or set(cells[0]) <= set("-: ") or cells[0] == "Token":
             continue
+        rows.append(cells)
+        steps_known.add(cells[0])
+    for cells in rows:
         token, size, leading, tracking = cells[:4]
         step = out["typography"].setdefault(token, {})
         step.setdefault("fontSize", size)
@@ -125,7 +129,7 @@ def doc_tokens(fm, body):
         step.setdefault("letterSpacing", tracking)
         if phone_col is not None and phone_col < len(cells):
             phone = cells[phone_col].strip()
-            if phone and not (set(phone) <= set("-: ")):
+            if phone == "same" or phone in steps_known:
                 step.setdefault("phone", "same" if phone == token else phone)
     return out
 
@@ -457,7 +461,26 @@ def main():
         print(f"ds4a blend: cannot read {design}: {e}", file=sys.stderr)
         return 1
 
-    doc = doc_tokens(doc_fm, doc_body)
+    overlay = project / ".ds4a" / "project.md"
+    tone, ptype, ov_phone_below, ov_fm = "neutral", None, None, None
+    if overlay.exists():
+        try:
+            ov_fm, _ = read_design(overlay)
+            tone = ov_fm.get("tone") or tone
+            ptype = ov_fm.get("type") or None
+            ov_phone_below = ov_fm.get("phone-below")
+        except (R.ResolveError, ValueError) as e:
+            print(f"ds4a blend: warning: could not read existing overlay: {e}", file=sys.stderr)
+    valid_steps = set(doc_fm.get("typography", {})) if isinstance(doc_fm.get("typography"), dict) else set()
+    tone_path = lib / "tones" / f"{tone}.md"
+    if tone_path.exists():
+        try:
+            tone_fm, _, _ = R.read_layer(tone_path)
+            if isinstance(tone_fm.get("typography"), dict):
+                valid_steps |= set(tone_fm["typography"])
+        except R.ResolveError:
+            pass
+    doc = doc_tokens(doc_fm, doc_body, valid_steps)
     code, sources = discover_code(project)
     has_doc = {g: bool(doc.get(g)) for g in TOKEN_GROUPS}
     has_code = {g: bool(code.get(g)) for g in TOKEN_GROUPS}
@@ -472,29 +495,13 @@ def main():
         conflicts = merge_groups(tokens, code, "code", provenance, "code")
         conflicts += merge_groups(tokens, doc, "DESIGN.md", provenance, "DESIGN.md")
 
-    overlay = project / ".ds4a" / "project.md"
-    ov_phone_below = None
-    if overlay.exists():
-        try:
-            ov_fm, _ = read_design(overlay)
-            ov_phone_below = ov_fm.get("phone-below")
-            ov_tokens = {g: ov_fm.get(g, {}) for g in TOKEN_GROUPS if ov_fm.get(g)}
-            if ov_tokens:
-                conflicts += merge_groups(tokens, ov_tokens, "existing overlay", provenance, "existing overlay")
-                print("note: existing overlay values win over both doc and code")
-        except (R.ResolveError, ValueError) as e:
-            print(f"ds4a blend: warning: could not read existing overlay: {e}", file=sys.stderr)
+    if ov_fm is not None:
+        ov_tokens = {g: ov_fm.get(g, {}) for g in TOKEN_GROUPS if ov_fm.get(g)}
+        if ov_tokens:
+            conflicts += merge_groups(tokens, ov_tokens, "existing overlay", provenance, "existing overlay")
+            print("note: existing overlay values win over both doc and code")
     phone_below = ov_phone_below or doc_fm.get("phone-below") or None
 
-    tone = "neutral"
-    ptype = None
-    if overlay.exists():
-        try:
-            ov_fm, _ = read_design(overlay)
-            tone = ov_fm.get("tone") or tone
-            ptype = ov_fm.get("type") or None
-        except Exception:
-            pass
     try:
         baseline, _ = R.resolve(lib, tone, None, ptype)
     except R.ResolveError as e:

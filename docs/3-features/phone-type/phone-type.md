@@ -29,10 +29,12 @@ breakpoint and the phone size below it.
   step stays the same) when the target step does not exist, the target is not
   smaller, or the target is under the readable limit: 16px for `paragraph-xl`,
   `paragraph-lg` and `paragraph-md`, 14px for every other step (px, rem and em
-  compare at 1rem = 1em = 16px). If a size cannot be compared (`clamp()`,
-  `calc()`), titles keep the default and labels and paragraphs stay the same.
-  Skipping a default gives no warning. Precedence is project over tone over
-  default.
+  compare at 1rem = 1em = 16px). The limit applies whenever the target size is
+  known, even if the computer size cannot be compared. When the computer size
+  cannot be compared (`clamp()`, `calc()`), titles keep the default if the
+  target is at or above the limit or its size is unknown; labels and paragraphs
+  stay the same. Skipping a default gives no warning. Precedence is project over
+  tone over default.
 - **Breakpoint.** Top-level `phone-below` sets the width, default `48rem`.
 - **Resolve.** The resolved frontmatter shows `phone` on steps that change and
   `phone-below`. `{{typography.<step>.phone}}` resolves for every step (its own
