@@ -12,9 +12,9 @@ When BACKEND ships it, tick the box and add the endpoint/field/commit. Never use
 
 ## Open
 
-- [ ] `scripts/blend.py` keeps `phone-below` from an adopted `DESIGN.md` (today only the steps' `phone` survives, so the width falls back to `48rem`) — requested by UI3 · 2026-12-30 · `/ds4a init --adopt`
-- [ ] Tests: the size scale in `DESIGN.md` prints each step's phone step, and the Secondary hover rule in `library/core.md` has the same mix as `.btn-secondary:hover` in `scripts/build-preview.py` — requested by UI3 · 2026-12-30 · `library/core.md`
+_none_
 
 ## Done
 
-_none_
+- [x] `scripts/blend.py` keeps `phone-below` (and step `phone`) from an adopted `DESIGN.md` — requested by UI3 · 2026-12-30 · `/ds4a init --adopt` · shipped in `85460c3`
+- [x] Tests: the size scale in `DESIGN.md` prints each step's phone step, and the Secondary hover rule in `library/core.md` has the same mix as `.btn-secondary:hover` in `scripts/build-preview.py` — requested by UI3 · 2026-12-30 · `library/core.md` · shipped in `85460c3`
