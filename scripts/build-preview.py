@@ -149,6 +149,7 @@ def make_entry(lib, key, label, tone, overlay, ptype, overlay_colors=(), print_=
         motion.update(prose_table(t, "Motion tokens"))
     return {"key": key, "label": label, "tone": tone, "tree": info["tree"], "raw": info["raw"], "dark_keys": dark_keys, "doc": doc,
             "layers": info["layers"], "shadows": shadows, "motion": motion,
+            "phone": info.get("phone", {}), "phone_below": info.get("phone_below", R.DEFAULT_PHONE_BELOW),
             "project_colors": set(overlay_colors), "overlay": bool(overlay)}
 
 
@@ -310,8 +311,13 @@ def colors(e):
 def typography(e):
     steps = type_steps(e["tree"])
     specs = dict(steps)
+    fams = families(e)
+    ff_by_step = {n: key for key, _, names in fams for n in names}
+    targets = e.get("phone")
+    if targets is None:
+        targets = R.phone_targets(e["tree"])[0]
     out = ['<div class="fams">']
-    for i, stack, names in families(e):
+    for i, stack, names in fams:
         st = f"font-family:var(--ff-{i})"
         group = names[0].split("-")[0]
         label = TYPE_GROUPS.get(group, group) + (f' ({", ".join(names)})' if i != slug(group) else "")
@@ -328,11 +334,33 @@ def typography(e):
             cat = c
             out.append(f'<h3 class="gh">{TYPE_GROUPS.get(c, c)}</h3>')
         g = spec.get
+        values = (f'{esc(g("fontSize", ""))} · {esc(g("fontWeight", ""))} · {esc(g("lineHeight", ""))} · '
+                  f'{esc(g("letterSpacing", ""))}')
         shorthand = f'{g("fontWeight", "400")} {g("fontSize", "16px")}/{g("lineHeight", "normal")} {g("fontFamily", "system-ui")}'
-        out.append(f'<div class="trow" data-s="type" data-prop="typography.{esc(n)}"><div class="tmeta"><code>{esc(n)}</code>'
-                   f'<span data-live="typography.{esc(n)}">{esc(g("fontSize", ""))} · {esc(g("fontWeight", ""))} · {esc(g("lineHeight", ""))} · '
-                   f'{esc(g("letterSpacing", ""))}</span>{copy_btn(shorthand, f"Copy {n} font shorthand")}</div>'
-                   f'<div class="tsample t-{esc(n)}">{TYPE_SAMPLES.get(c, TYPE_SAMPLES["paragraph"])}</div></div>')
+        sample = TYPE_SAMPLES.get(c, TYPE_SAMPLES["paragraph"])
+        target = targets.get(n, n)
+        if target == n or target not in specs:
+            out.append(f'<div class="trow" data-s="type" data-prop="typography.{esc(n)}"><div class="tmeta"><code>{esc(n)}</code>'
+                       f'<span data-live="typography.{esc(n)}">{values}</span>{copy_btn(shorthand, f"Copy {n} font shorthand")}</div>'
+                       f'<div class="tsample t-{esc(n)}">{sample}</div></div>')
+            continue
+        tspec = specs[target]
+        tg = tspec.get
+        tvalues = (f'{esc(tg("fontSize", ""))} · {esc(tg("fontWeight", ""))} · {esc(tg("lineHeight", ""))} · '
+                   f'{esc(tg("letterSpacing", ""))}')
+        style = f"font-weight:{esc(spec.get('fontWeight', '400'))}"
+        if n in ff_by_step:
+            style = f"font-family:var(--ff-{ff_by_step[n]});" + style
+        out.append(f'<div class="trow has-phone" data-s="type" data-prop="typography.{esc(n)}">'
+                   f'<div class="tmeta"><code>{esc(n)}</code>{copy_btn(shorthand, f"Copy {n} font shorthand")}</div>'
+                   f'<div class="tvariants">'
+                   f'<div class="tvar"><div class="tinfo"><span class="tlab">Computer</span><code>{esc(n)}</code>'
+                   f'<span data-live="typography.{esc(n)}">{values}</span></div>'
+                   f'<div class="tsample t-{esc(n)}">{sample}</div></div>'
+                   f'<div class="tvar"><div class="tinfo"><span class="tlab">Phone</span><code>{esc(target)}</code>'
+                   f'<span data-live="typography.{esc(target)}">{tvalues}</span></div>'
+                   f'<div class="tsample t-{esc(target)} t-phone" style="{style}">{sample}</div></div>'
+                   "</div></div>")
     return "".join(out)
 
 
@@ -715,9 +743,11 @@ def model(entries, excluded=frozenset()):
             "colors": [[k, v] for k, v, _ in leaves(t.get("colors"))],
             "rounded": [[k, v] for k, v, _ in leaves(t.get("rounded"))],
             "spacing": [[k, v] for k, v, _ in leaves(t.get("spacing"))],
-            "type": [[n, {k: s.get(k, d) for k, d in (("fontSize", "16px"), ("fontWeight", "400"),
-                                                     ("lineHeight", "normal"), ("letterSpacing", "0"))}]
+            "type": [[n, {**{k: s.get(k, d) for k, d in (("fontSize", "16px"), ("fontWeight", "400"),
+                                                        ("lineHeight", "normal"), ("letterSpacing", "0"))},
+                            "phone": e["phone"].get(n, n)}]
                      for n, s in type_steps(t)],
+            "phoneBelow": e["phone_below"],
             "families": families(e),
             "shadow": [[n, *e["shadows"].get(n, ("none", ""))] for n in shadow_names(e)],
             "motion": [[n, v, u] for n, (v, u) in e["motion"].items()],
@@ -876,8 +906,16 @@ section>.eyebrow{margin:0}
 .fam b{@t(label-md)}.fam p{@t(paragraph-xs);color:var(--color-muted-foreground);margin-top:var(--space-xs)}
 .fam .abc{@t(paragraph-sm);color:var(--color-foreground);margin-top:var(--space-md);overflow-wrap:anywhere}
 .trow{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--space-xl);align-items:baseline;padding:var(--space-md) 0;border-bottom:1px solid var(--color-border)}
+.trow.has-phone{align-items:start}
 .tmeta code{display:block;font-size:13px;color:var(--color-foreground)}
 .tmeta span{@t(paragraph-xs);color:var(--color-muted-foreground)}
+.tvariants{display:flex;flex-direction:column;gap:var(--space-md);min-width:0}
+.tvar{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:var(--space-sm) var(--space-xl);align-items:baseline;min-width:0}
+.tvar+.tvar{padding-top:var(--space-md);border-top:1px dashed var(--color-border)}
+.tlab{display:block;@t(label-xs);color:var(--color-muted-foreground);margin-bottom:2px}
+.tinfo{min-width:0}
+.tinfo code{display:inline;font-size:13px;color:var(--color-foreground)}
+.tinfo span{display:block;@t(paragraph-xs);color:var(--color-muted-foreground);overflow-wrap:anywhere}
 /* The padding keeps descenders inside the clip box at tight line heights. */
 .tsample{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-block:.3em;margin-block:-.3em}
 /* spacing, radius, elevation */
@@ -969,7 +1007,7 @@ section>.eyebrow{margin:0}
 .btn-ghost{background:transparent;color:var(--color-foreground)}
 .btn-destructive{background:var(--color-destructive);color:var(--color-primary-foreground)}
 .btn-primary.is-hover,.btn-destructive.is-hover{filter:brightness(.9)}
-.btn-secondary.is-hover{background:var(--color-border)}
+.btn-secondary.is-hover{background:color-mix(in srgb,var(--color-muted) 92%,var(--color-foreground))}
 .btn-ghost.is-hover{border-color:var(--color-border)}
 .btn:disabled,.inp:disabled,.is-disabled,.sbi.dis{opacity:.5;cursor:not-allowed;pointer-events:none}
 .is-focus,.btn:focus-visible,.inp:focus-visible,.sel:focus-visible,.tab:focus-visible,.sbi:focus-visible,.chipbtn:focus-visible,.sg a:focus-visible,.mnav a:focus-visible,.radio input:focus-visible,.rcard input:focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
@@ -1115,7 +1153,7 @@ section>.eyebrow{margin:0}
 @media (hover:hover){
   .sgsub a:hover{color:var(--color-foreground)}
   .btn-primary:hover,.btn-destructive:hover{filter:brightness(.9)}
-  .btn-secondary:hover{background:var(--color-border)}
+  .btn-secondary:hover{background:color-mix(in srgb,var(--color-muted) 92%,var(--color-foreground))}
   .btn-ghost:hover{border-color:var(--color-border)}
   .pop:not(.js) .opt:hover{background:var(--color-muted)}
   .radio:hover input,.rcard:hover input{border-color:var(--color-primary)}
@@ -1147,6 +1185,7 @@ section>.eyebrow{margin:0}
 @media (max-width:600px){
   .ribbon{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tsample{white-space:normal;overflow:visible;text-overflow:clip}
+  .tvar{grid-template-columns:minmax(0,1fr);gap:var(--space-xs)}
 }
 @media (max-width:470px){
   .g3>:last-child{grid-column:1/-1}

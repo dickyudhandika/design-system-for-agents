@@ -1,0 +1,57 @@
+# Phone type
+> Two type variations, computer and phone, with the HTML level unchanged.
+
+*Rev 2026-12-30. Task: BACKEND4.*
+
+**Status:** built
+
+---
+
+## 1. What it is
+
+A typography step can use a smaller step on a phone while keeping its HTML
+level: `title-h1` stays `h1` in markup and uses the computer size above the
+breakpoint and the phone size below it.
+
+## 2. How it works
+
+- **Frontmatter.** A typography step in a tone or overlay takes `phone: <step>`.
+  `phone: same` or the step's own name turns it off. The phone version takes
+  `fontSize`, `lineHeight` and `letterSpacing` from the named step; font family
+  and weight stay from the step itself. One hop only: the target's own `phone`
+  is ignored.
+- **Default.** `title-h1` → `title-h3`, `title-h2` → `title-h4`; every other
+  step is the same on both. Precedence is project over tone over default.
+- **Breakpoint.** Top-level `phone-below` sets the width, default `48rem`.
+- **Resolve.** The resolved frontmatter shows `phone` on steps that change and
+  `phone-below`. `{{typography.<step>.phone}}` resolves for every step (its own
+  name when unchanged) and `{{phone-below}}` resolves too. An unknown phone
+  step falls back to same with a warning; a phone size larger than the computer
+  size warns as well.
+- **Apply.** Both outputs append `@media (width < <phone-below>) { :root { ... } }`
+  after the main block, overriding only the size, line-height and tracking
+  variables that change. In Tailwind output this sits outside `@theme`;
+  `--check` verifies these values separately from the computer values.
+- **Preview.** A step whose phone version differs shows both samples labelled
+  "Computer" and "Phone", with the step name and values each uses. The phone
+  sample and its live values follow the target step. The Props panel data
+  carries the effective `phone` per step and `phone-below`.
+- **Secondary hover.** The preview's Secondary button hover mixes `muted` with
+  about 8% `foreground` instead of using `border`, so it darkens light tones
+  and lightens dark ones and keeps text at 4.5:1.
+
+## 3. Surfaces
+
+| Surface | Lane | Notes |
+|---|---|---|
+| `scripts/resolve.py` | BACKEND | Defaults, resolution, placeholders, warnings |
+| `scripts/apply.py` | BACKEND | Phone media block and `--check` |
+| `scripts/build-preview.py` | BACKEND | Typography section, model data, hover CSS |
+| `library/core.md`, preview panel | UI | UI3 consumes placeholders and model fields |
+
+## 4. Decisions
+
+- **One shared default** — `DEFAULT_PHONE` and `DEFAULT_PHONE_BELOW` live in
+  `resolve.py` and are imported by apply and the preview.
+- **Phone is metadata on the step** — no new type tokens or HTML variants are
+  created; the phone version reuses another step's metrics.

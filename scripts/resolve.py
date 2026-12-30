@@ -43,6 +43,9 @@ REQUIRED_COLORS = [
     "muted-foreground", "primary", "primary-foreground", "destructive",
 ]
 PH = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
+PHONE_FIELDS = ("fontSize", "lineHeight", "letterSpacing")
+DEFAULT_PHONE = {"title-h1": "title-h3", "title-h2": "title-h4"}
+DEFAULT_PHONE_BELOW = "48rem"
 
 
 class ResolveError(Exception):
@@ -268,6 +271,62 @@ def leaf_text(fm, key, default=""):
     return unquote(v.value) if isinstance(v, Leaf) else default
 
 
+def _px(value):
+    m = re.fullmatch(r"\s*([\d.]+)\s*(px|rem|em)?\s*", value or "")
+    if not m:
+        return None
+    number = float(m.group(1))
+    return number * 16 if m.group(2) in ("rem", "em") else number
+
+
+def phone_targets(tree):
+    """Effective {step: target} for every typography step. A target equal to the step means one size.
+    `phone` names another step; `same` or the step's own name turns it off. Defaults in DEFAULT_PHONE."""
+    typo = tree.get("typography", {})
+    if not isinstance(typo, dict):
+        return {}, []
+    steps = [n for n, v in typo.items() if isinstance(v, dict)]
+    targets, warns = {}, []
+    for n in steps:
+        spec = typo[n]
+        node = spec.get("phone")
+        raw = unquote(node.value).strip() if isinstance(node, Leaf) else ""
+        target = raw if raw else DEFAULT_PHONE.get(n, n)
+        if target in ("same", n):
+            target = n
+        elif target not in steps:
+            warns.append(f"{n}: phone step '{target}' is not in typography; using same on both")
+            target = n
+        targets[n] = target
+        if target != n:
+            comp = spec.get("fontSize")
+            phone = typo[target].get("fontSize")
+            comp_px = _px(unquote(comp.value)) if isinstance(comp, Leaf) else None
+            phone_px = _px(unquote(phone.value)) if isinstance(phone, Leaf) else None
+            if comp_px is not None and phone_px is not None and phone_px > comp_px:
+                warns.append(f"{n}: phone step '{target}' is larger ({unquote(phone.value)} > {unquote(comp.value)})")
+    return targets, warns
+
+
+def phone_spec(step_spec, target_spec):
+    """The step's phone variation: target's size, line height and tracking; own family and weight."""
+    out = dict(step_spec)
+    for field in PHONE_FIELDS:
+        if target_spec and field in target_spec:
+            out[field] = target_spec[field]
+    return out
+
+
+def resolved_phone(info):
+    return info.get("phone") or phone_targets(info["tree"])[0]
+
+
+def phone_below(tree):
+    node = tree.get("phone-below")
+    value = unquote(node.value).strip() if isinstance(node, Leaf) else ""
+    return value or DEFAULT_PHONE_BELOW
+
+
 def merge_token_tables(tone, overlay):
     """Fold overlay `### <X> tokens` rows into the tone's table of the same name, so each token has
     one value in DESIGN.md. Returns (tone, overlay without the merged tables)."""
@@ -477,7 +536,8 @@ def resolve(lib, tone, overlay_path, ptype):
                 ov_exclude = leaf_list({k: v}, k) if isinstance(v, Leaf) else []
         # Only token groups are layer content; everything else is project metadata.
         merge(tree, strip_comments({k: v for k, v in ov_fm.items()
-                                    if k in ("colors", "typography", "rounded", "spacing", "components", "description")}))
+                                    if k in ("colors", "typography", "rounded", "spacing", "components",
+                                             "description", "phone-below")}))
         for k, v in split_sections(ov_body).items():
             replace, body = split_overlay_section(v)
             if body:
@@ -487,6 +547,20 @@ def resolve(lib, tone, overlay_path, ptype):
     ov_exclude_n = {norm(x) for x in ov_exclude}
     raw = tree  # {{refs}} intact; the preview keeps them live
     tree = resolve_tree(tree)
+
+    ptargets, pwarns = phone_targets(tree)
+    for n, target in ptargets.items():
+        spec = tree["typography"][n]
+        if target != n:
+            old = spec.get("phone")
+            spec["phone"] = Leaf(target, old.pad if isinstance(old, Leaf) else "",
+                                 old.comment if isinstance(old, Leaf) else "")
+        else:
+            spec.pop("phone", None)
+    below = phone_below(tree)
+    bnode = tree.get("phone-below")
+    tree["phone-below"] = Leaf(below, bnode.pad if isinstance(bnode, Leaf) else "",
+                               bnode.comment if isinstance(bnode, Leaf) else "")
 
     missing = set()
 
@@ -501,6 +575,9 @@ def resolve(lib, tone, overlay_path, ptype):
                     role = v.comment.lstrip("# ").strip() or "Project-specific token."
                     rows.append(f"| `{k}` | `{unquote(v.value)}` | {role} |")
                 return "\n".join(rows)
+            pm = re.fullmatch(r"typography\.([\w-]+)\.phone", expr)
+            if pm and pm.group(1) in ptargets:
+                return ptargets[pm.group(1)]
             try:
                 return unquote(resolve_value(tree, expr))
             except KeyError:
@@ -577,6 +654,7 @@ def resolve(lib, tone, overlay_path, ptype):
     doc = "\n".join(fm_lines + [""] + header + [""]) + "\n" + body_text.rstrip("\n") + "\n"
     return doc, {"layers": layers, "lines": len(doc.split("\n")), "full": full_lines,
                  "contrast": contrast_report(tree), "parity": parity, "tree": tree, "raw": raw, "tone": tone, "type": ptype,
+                 "phone": ptargets, "phone_below": below, "phone_warnings": pwarns,
                  "excluded": ov_exclude, "replaced": sorted(ov_replace)}
 
 
@@ -632,6 +710,8 @@ def main():
           file=sys.stderr)
     for w in info["contrast"]:
         print(f"WARNING contrast: {w}", file=sys.stderr)
+    for w in info["phone_warnings"]:
+        print(f"WARNING typography: {w}", file=sys.stderr)
     if info["excluded"]:
         print(f"excluded by overlay: {', '.join(info['excluded'])}", file=sys.stderr)
     if info["replaced"]:

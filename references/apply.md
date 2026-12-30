@@ -40,6 +40,28 @@ Tailwind mode, `@theme`:
   `--letter-spacing`, `--font-weight` companions, `--spacing-*`, `--radius-*`,
   `--shadow-*`, `--ease-*`, `--duration-*`.
 
+## Phone type
+
+After the main block, both outputs add a phone block for steps whose `phone`
+target changes their size, line-height or tracking:
+
+```css
+@media (width < 48rem) {
+  :root {
+    /* Typography: phone */
+    --text-title-h1: 32px;
+    --text-title-h1--leading: 1.2;
+    --text-title-h1--tracking: -0.01em;
+  }
+}
+```
+
+The width is the resolved `phone-below` (default `48rem`). Only the size,
+line-height and tracking that change are overridden; font family and weight stay
+from the step itself. In Tailwind mode the same `:root` block follows the
+`@theme` block, using `--line-height` and `--letter-spacing` names. A step with
+no phone change (or `phone: same`) emits nothing.
+
 The file starts with:
 
 ```css
@@ -60,6 +82,9 @@ Writes nothing. Reports:
 1. **Missing** variables — the overlay resolves a token the file does not have.
 2. **Drift** — the file has a different value than the overlay.
 3. **Stale** — the file has a variable the layers no longer produce.
+   Phone overrides in the `@media` block are checked separately from the
+   computer values, so the same variable name in both places is not drift,
+   stale or a duplicate.
 4. **Candidates** — hardcoded `#hex` and `px` values in `src/` (and `app/`,
    `components/`, `pages/`, `styles/`) that exactly match a token. These are
    migration candidates, not errors: the code may be intentionally outside the
