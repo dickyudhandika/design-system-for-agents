@@ -312,7 +312,6 @@ def typography(e):
     steps = type_steps(e["tree"])
     specs = dict(steps)
     fams = families(e)
-    ff_by_step = {n: key for key, _, names in fams for n in names}
     targets = e.get("phone")
     if targets is None:
         targets = R.phone_targets(e["tree"])[0]
@@ -339,16 +338,13 @@ def typography(e):
         shorthand = f'{g("fontWeight", "400")} {g("fontSize", "16px")}/{g("lineHeight", "normal")} {g("fontFamily", "system-ui")}'
         sample = TYPE_SAMPLES.get(c, TYPE_SAMPLES["paragraph"])
         target = targets.get(n, n)
-        if target == n or target not in specs:
-            out.append(f'<div class="trow" data-s="type" data-prop="typography.{esc(n)}"><div class="tmeta"><code>{esc(n)}</code>'
-                       f'<span data-live="typography.{esc(n)}">{values}</span>{copy_btn(shorthand, f"Copy {n} font shorthand")}</div>'
-                       f'<div class="tsample t-{esc(n)}">{sample}</div></div>')
-            continue
-        tspec = specs[target]
-        tg = tspec.get
+        if target not in specs:
+            target = n
+        tg = specs[target].get
         td = R.TYPE_DEFAULTS
-        tvalues = (f'{esc(tg("fontSize", td["fontSize"]))} · {esc(g("fontWeight", td["fontWeight"]))} · '
-                   f'{esc(tg("lineHeight", td["lineHeight"]))} · {esc(tg("letterSpacing", td["letterSpacing"]))}')
+        tvalues = values if target == n else (
+            f'{esc(tg("fontSize", td["fontSize"]))} · {esc(g("fontWeight", td["fontWeight"]))} · '
+            f'{esc(tg("lineHeight", td["lineHeight"]))} · {esc(tg("letterSpacing", td["letterSpacing"]))}')
         out.append(f'<div class="trow has-phone" data-s="type" data-prop="typography.{esc(n)}">'
                    f'<div class="tmeta"><code>{esc(n)}</code>{copy_btn(shorthand, f"Copy {n} font shorthand")}</div>'
                    f'<div class="tvariants">'
@@ -856,7 +852,7 @@ main{padding:var(--space-3xl) var(--space-3xl) var(--space-2xl);max-width:var(--
 .pfoot{padding-top:var(--space-xl);border-top:1px solid var(--color-border);@t(paragraph-xs);color:var(--color-muted-foreground)}
 section{padding-bottom:var(--space-4xl)}
 section+section{border-top:1px solid var(--color-border);padding-top:var(--space-3xl)}
-.sec{margin:var(--space-sm) 0}
+.sec{margin:var(--space-sm) 0;overflow-wrap:anywhere}
 section>.eyebrow{margin:0}
 .sub{max-width:64ch;margin-bottom:var(--space-2xl);color:var(--color-muted-foreground)}
 .gh{@t(label-sm);color:var(--color-muted-foreground);text-transform:uppercase;letter-spacing:.06em;margin:var(--space-2xl) 0 var(--space-md)}
@@ -917,8 +913,8 @@ section>.eyebrow{margin:0}
 .tinfo code{font-size:13px;color:var(--color-foreground)}
 .tinfo .tval{@t(paragraph-xs);color:var(--color-muted-foreground);overflow-wrap:anywhere;min-width:0}
 .tphone{min-width:0}
-/* The padding keeps descenders inside the clip box at tight line heights. */
-.tsample{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-block:.3em;margin-block:-.3em}
+/* Samples wrap at every width and size; the padding keeps descenders clear at tight line heights. */
+.tsample{white-space:normal;overflow-wrap:anywhere;padding-block:.3em;margin-block:-.3em}
 /* spacing, radius, elevation */
 .srow{display:grid;grid-template-columns:56px 64px minmax(0,1fr) auto;gap:var(--space-lg);align-items:center;padding:var(--space-xs) 0}
 .srow code{color:var(--color-foreground);font-size:13px}.srow span{@t(paragraph-xs);color:var(--color-muted-foreground)}
@@ -1185,7 +1181,6 @@ section>.eyebrow{margin:0}
 }
 @media (max-width:600px){
   .ribbon{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .tsample{white-space:normal;overflow:visible;text-overflow:clip}
 }
 @media (max-width:470px){
   .g3>:last-child{grid-column:1/-1}

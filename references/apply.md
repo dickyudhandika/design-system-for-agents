@@ -43,7 +43,8 @@ Tailwind mode, `@theme`:
 ## Phone type
 
 After the main block, both outputs add a phone block for steps whose `phone`
-target changes their size, line-height or tracking:
+target (explicit or from the default title, label and paragraph steps) changes
+their size, line-height or tracking:
 
 ```css
 @media (width < 48rem) {
@@ -58,9 +59,10 @@ target changes their size, line-height or tracking:
 
 The width is the resolved `phone-below` (default `48rem`). Only the size,
 line-height and tracking that change are overridden; font family and weight stay
-from the step itself. In Tailwind mode the same `:root` block follows the
-`@theme` block, using `--line-height` and `--letter-spacing` names. A step with
-no phone change (or `phone: same`) emits nothing.
+from the step itself. With the default phone steps the block carries overrides
+for several titles, labels and paragraphs. In Tailwind mode the same `:root`
+block follows the `@theme` block, using `--line-height` and `--letter-spacing`
+names. A step with no phone change (or `phone: same`) emits nothing.
 
 The file starts with:
 

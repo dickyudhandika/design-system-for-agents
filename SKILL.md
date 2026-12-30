@@ -127,8 +127,8 @@ editing the overlay, a tone, or a specimen.
    `references/component-matrix.md`), then only the keys that were found.
 5. **Resolve:** `python3 <skill>/scripts/resolve.py --project .`
    Surface its warnings (contrast, matrix parity, phone type). A hand-written `DESIGN.md`
-   is not overwritten; ask where to write (`--out`). Type steps can set `phone: <step>`
-   (default `title-h1`→`title-h3`, `title-h2`→`title-h4`) below `phone-below` (default `48rem`).
+   is not overwritten; ask where to write (`--out`). Type steps can set `phone: <step>`;
+   defaults step titles, labels and paragraphs down while readable, below `phone-below` (default `48rem`).
 6. **Log:** append a row to `library/usage.md` (date, project, tone, type, grown
    contracts included). The file stays on this machine (it names projects and is
    gitignored, so never commit it). If it is missing, create it first with the

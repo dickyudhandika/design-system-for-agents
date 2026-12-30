@@ -90,7 +90,7 @@ def doc_tokens(fm, body):
     for g in TOKEN_GROUPS:
         if isinstance(fm.get(g), dict):
             if g in ("typography", "components"):
-                out[g] = dict(fm[g])
+                out[g] = {k: dict(v) if isinstance(v, dict) else v for k, v in fm[g].items()}
             else:
                 out[g] = {k: v for k, v in fm[g].items() if not isinstance(v, dict)}
     sections = R.split_sections(body)
@@ -107,10 +107,15 @@ def doc_tokens(fm, body):
 
     typ = sections.get("Typography", "")
     m = re.search(r"(?ms)^### Size scale\s*$(.*?)(?=^#{2,3} |\Z)", typ)
+    phone_col = None
     for line in (m.group(1) if m else "").split("\n"):
         if not line.startswith("|"):
             continue
         cells = [c.strip().strip("`*") for c in line.strip().strip("|").split("|")]
+        if cells and cells[0] == "Token":
+            phone_col = next((i for i, c in enumerate(cells)
+                              if c.lower().strip() in ("phone step", "phone")), None)
+            continue
         if len(cells) < 4 or set(cells[0]) <= set("-: ") or cells[0] == "Token":
             continue
         token, size, leading, tracking = cells[:4]
@@ -118,6 +123,10 @@ def doc_tokens(fm, body):
         step.setdefault("fontSize", size)
         step.setdefault("lineHeight", leading)
         step.setdefault("letterSpacing", tracking)
+        if phone_col is not None and phone_col < len(cells):
+            phone = cells[phone_col].strip()
+            if phone and not (set(phone) <= set("-: ")):
+                step.setdefault("phone", "same" if phone == token else phone)
     return out
 
 
@@ -349,7 +358,7 @@ def dump_group(name, node, indent=0):
     return lines
 
 
-def write_overlay(project, tokens, prose, existing=None):
+def write_overlay(project, tokens, prose, existing=None, phone_below=None):
     overlay = project / ".ds4a" / "project.md"
     fm = {}
     body_sections = {}
@@ -359,6 +368,8 @@ def write_overlay(project, tokens, prose, existing=None):
         body_sections = R.split_sections(old_body)
     fm.setdefault("tone", "neutral")
     fm["blended"] = date.today().isoformat()
+    if phone_below:
+        fm["phone-below"] = phone_below
     for group in TOKEN_GROUPS:
         if tokens.get(group):
             fm[group] = tokens[group]
@@ -372,7 +383,7 @@ def write_overlay(project, tokens, prose, existing=None):
         else:
             body_sections[name] = cur.rstrip() + "\n\n### Project notes\n\n" + add
 
-    known = ["tone", "type", "source-of-truth", "blended"] + list(TOKEN_GROUPS) + \
+    known = ["tone", "type", "phone-below", "source-of-truth", "blended"] + list(TOKEN_GROUPS) + \
             ["specimens", "exclude_components"]
     lines = ["---"]
     lines.append(f"# blended from DESIGN.md {date.today().isoformat()}; tokens verified against code.")
@@ -462,15 +473,18 @@ def main():
         conflicts += merge_groups(tokens, doc, "DESIGN.md", provenance, "DESIGN.md")
 
     overlay = project / ".ds4a" / "project.md"
+    ov_phone_below = None
     if overlay.exists():
         try:
             ov_fm, _ = read_design(overlay)
+            ov_phone_below = ov_fm.get("phone-below")
             ov_tokens = {g: ov_fm.get(g, {}) for g in TOKEN_GROUPS if ov_fm.get(g)}
             if ov_tokens:
                 conflicts += merge_groups(tokens, ov_tokens, "existing overlay", provenance, "existing overlay")
                 print("note: existing overlay values win over both doc and code")
         except (R.ResolveError, ValueError) as e:
             print(f"ds4a blend: warning: could not read existing overlay: {e}", file=sys.stderr)
+    phone_below = ov_phone_below or doc_fm.get("phone-below") or None
 
     tone = "neutral"
     ptype = None
@@ -509,7 +523,7 @@ def main():
         print("  wrote: nothing (use --write-overlay or --adopt)")
         return 0
 
-    out = write_overlay(project, tokens, prose, overlay if overlay.exists() else None)
+    out = write_overlay(project, tokens, prose, overlay if overlay.exists() else None, phone_below)
     print(f"  wrote: {out}")
     if args.adopt:
         old = project / "DESIGN.md"

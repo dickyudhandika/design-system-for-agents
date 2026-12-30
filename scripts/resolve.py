@@ -45,8 +45,18 @@ REQUIRED_COLORS = [
 PH = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 PHONE_FIELDS = ("fontSize", "lineHeight", "letterSpacing")
 TYPE_DEFAULTS = {"fontSize": "16px", "lineHeight": "normal", "letterSpacing": "normal", "fontWeight": "400"}
-DEFAULT_PHONE = {"title-h1": "title-h3", "title-h2": "title-h4"}
+DEFAULT_PHONE = {
+    "title-h1": "title-h3", "title-h2": "title-h4", "title-h3": "title-h5",
+    "title-h4": "title-h6", "title-h5": "title-h6", "title-h6": "title-h6",
+    "label-xl": "label-lg", "label-lg": "label-md", "label-md": "label-sm",
+    "label-sm": "label-xs", "label-xs": "label-xs",
+    "paragraph-xl": "paragraph-lg", "paragraph-lg": "paragraph-md",
+    "paragraph-md": "paragraph-sm", "paragraph-sm": "paragraph-xs", "paragraph-xs": "paragraph-xs",
+}
 DEFAULT_PHONE_BELOW = "48rem"
+PHONE_MIN_PX = 14
+PARAGRAPH_PHONE_MIN_PX = 16
+PARAGRAPH_PHONE_STEPS = ("paragraph-xl", "paragraph-lg", "paragraph-md")
 
 
 class ResolveError(Exception):
@@ -280,6 +290,27 @@ def _px(value):
     return number * 16 if m.group(2) in ("rem", "em") else number
 
 
+def phone_min_px(step):
+    return PARAGRAPH_PHONE_MIN_PX if step in PARAGRAPH_PHONE_STEPS else PHONE_MIN_PX
+
+
+def _font_px(spec):
+    node = spec.get("fontSize") if isinstance(spec, dict) else None
+    return _px(unquote(node.value)) if isinstance(node, Leaf) else None
+
+
+def default_phone_target(step, steps, typo):
+    target = DEFAULT_PHONE.get(step, step)
+    if target == step or target not in steps:
+        return step
+    comp_px, phone_px = _font_px(typo[step]), _font_px(typo[target])
+    if comp_px is None or phone_px is None:
+        return target if step.split("-")[0] == "title" else step
+    if phone_px >= comp_px or phone_px < phone_min_px(step):
+        return step
+    return target
+
+
 def phone_targets(tree):
     """Effective {step: target} for every typography step. A target equal to the step means one size.
     `phone` names another step; `same` or the step's own name turns it off. Defaults in DEFAULT_PHONE."""
@@ -292,20 +323,27 @@ def phone_targets(tree):
         spec = typo[n]
         node = spec.get("phone")
         raw = unquote(node.value).strip() if isinstance(node, Leaf) else ""
-        target = raw if raw else DEFAULT_PHONE.get(n, n)
-        if target in ("same", n):
-            target = n
-        elif target not in steps:
-            warns.append(f"{n}: phone step '{target}' is not in typography; using same on both")
-            target = n
+        explicit = bool(raw)
+        if explicit:
+            target = raw
+            if target in ("same", n):
+                target = n
+            elif target not in steps:
+                warns.append(f"{n}: phone step '{target}' is not in typography; using same on both")
+                target = n
+        else:
+            target = default_phone_target(n, steps, typo)
         targets[n] = target
-        if target != n:
-            comp = spec.get("fontSize")
-            phone = typo[target].get("fontSize")
-            comp_px = _px(unquote(comp.value)) if isinstance(comp, Leaf) else None
-            phone_px = _px(unquote(phone.value)) if isinstance(phone, Leaf) else None
+        if explicit and target != n:
+            comp, phone = spec.get("fontSize"), typo[target].get("fontSize")
+            comp_val = unquote(comp.value) if isinstance(comp, Leaf) else ""
+            phone_val = unquote(phone.value) if isinstance(phone, Leaf) else ""
+            comp_px, phone_px = _font_px(spec), _font_px(typo[target])
             if comp_px is not None and phone_px is not None and phone_px > comp_px:
-                warns.append(f"{n}: phone step '{target}' is larger ({unquote(phone.value)} > {unquote(comp.value)})")
+                warns.append(f"{n}: phone step '{target}' is larger ({phone_val} > {comp_val})")
+            if phone_px is not None and phone_px < phone_min_px(n):
+                warns.append(f"{n}: phone step '{target}' is under the readable limit "
+                             f"({phone_val} < {phone_min_px(n)}px)")
     return targets, warns
 
 

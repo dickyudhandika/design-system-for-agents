@@ -1,7 +1,7 @@
 # Phone type
 > Two type variations, computer and phone, with the HTML level unchanged.
 
-*Rev 2026-12-30. Tasks: BACKEND4, UI3.*
+*Rev 2026-12-30. Tasks: BACKEND4, UI3, BACKEND6.*
 
 **Status:** done
 
@@ -20,32 +20,49 @@ breakpoint and the phone size below it.
   `fontSize`, `lineHeight` and `letterSpacing` from the named step; font family
   and weight stay from the step itself. One hop only: the target's own `phone`
   is ignored.
-- **Default.** `title-h1` → `title-h3`, `title-h2` → `title-h4`; every other
-  step is the same on both. Precedence is project over tone over default.
+- **Default.** Titles step down two steps (`title-h5` one): `title-h1` →
+  `title-h3`, `title-h2` → `title-h4`, `title-h3` → `title-h5`, `title-h4` →
+  `title-h6`, `title-h5` → `title-h6`, `title-h6` same. Labels and paragraphs
+  step down one each, the smallest stays: `label-xl` → `label-lg` →
+  `label-md` → `label-sm` → `label-xs`, and `paragraph-xl` → `paragraph-lg` →
+  `paragraph-md` → `paragraph-sm` → `paragraph-xs`. A default is skipped (the
+  step stays the same) when the target step does not exist, the target is not
+  smaller, or the target is under the readable limit: 16px for `paragraph-xl`,
+  `paragraph-lg` and `paragraph-md`, 14px for every other step (px, rem and em
+  compare at 1rem = 1em = 16px). If a size cannot be compared (`clamp()`,
+  `calc()`), titles keep the default and labels and paragraphs stay the same.
+  Skipping a default gives no warning. Precedence is project over tone over
+  default.
 - **Breakpoint.** Top-level `phone-below` sets the width, default `48rem`.
 - **Resolve.** The resolved frontmatter shows `phone` on steps that change and
   `phone-below`. `{{typography.<step>.phone}}` resolves for every step (its own
-  name when unchanged) and `{{phone-below}}` resolves too. An unknown phone
-  step falls back to same with a warning; a phone size larger than the computer
-  size warns as well.
+  name when unchanged) and `{{phone-below}}` resolves too. An explicit `phone`
+  always wins, even under a limit. An unknown phone step falls back to same with
+  a warning; a phone size larger than the computer size warns as well; an
+  explicit phone size under the readable limit prints one readability warning.
 - **Apply.** Both outputs append `@media (width < <phone-below>) { :root { ... } }`
   after the main block, overriding only the size, line-height and tracking
   variables that change (a metric the target omits uses its default, such as
-  `normal`). In Tailwind output this sits outside `@theme`; `--check` verifies
-  these values separately from the computer values, checks the breakpoint, and
-  keeps checking text after the block and any further `@media` blocks.
-- **Preview.** A step whose phone version differs shows both samples labelled
-  "Computer" and "Phone", with the step name and values each uses. The phone
-  sample uses the target's size, line height and tracking through its CSS
-  variables and inherits the step's weight and family, so panel edits update
-  it. Its printed line is marked `data-live-phone="typography.<step>"` and the
-  Props panel repaints it when the step, its weight or its phone step changes.
+  `normal`). Defaults change several title, label and paragraph steps, so the
+  block carries more overrides. In Tailwind output this sits outside `@theme`;
+  `--check` verifies these values separately from the computer values, checks
+  the breakpoint, and keeps checking text after the block and any further
+  `@media` blocks.
+- **Preview.** Every step shows a Computer and a Phone sample in the two-sample
+  row markup, with the step name and values each uses; when they are equal the
+  Phone line names the step itself and shows the same values. The phone sample
+  uses the target's size, line height and tracking through its CSS variables and
+  inherits the step's weight and family, so panel edits update it. Its printed
+  line is marked `data-live-phone="typography.<step>"` and the Props panel
+  repaints it when the step, its weight or its phone step changes. Type samples
+  wrap at every width and size instead of truncating, and section headings wrap,
+  so `title-h3` at 80px causes no sideways scroll on a narrow screen.
 - **Props panel.** Typography → Text style has **On a phone**: "Same size", or a
-  step of the same category that is not larger. Choosing one adds or removes the
-  row's Phone sample, in the same markup the build writes. The Phone group has
-  **Phone width** (`phone-below`): a px, rem or em length above zero. Copy
-  changes writes `phone: <step>`, or `phone: same` for one size, and `phone-below`
-  as a top-level key.
+  step of the same category that is not larger. Built rows always carry both
+  samples; the panel updates the existing Phone sample in place (UI4) instead of
+  adding or removing the row. The Phone group has **Phone width** (`phone-below`):
+  a px, rem or em length above zero. Copy changes writes `phone: <step>`, or
+  `phone: same` for one size, and `phone-below` as a top-level key.
 - **Rules.** The size scale in `DESIGN.md` has a Phone step column, and the
   Typography rules say the heading level never changes.
 - **Secondary hover.** The preview's Secondary button hover mixes `muted` with
@@ -58,15 +75,17 @@ breakpoint and the phone size below it.
 |---|---|---|
 | `scripts/resolve.py` | BACKEND | Defaults, resolution, placeholders, warnings |
 | `scripts/apply.py` | BACKEND | Phone media block and `--check` |
+| `scripts/blend.py` | BACKEND | Keeps `phone-below` and step `phone` when adopting a `DESIGN.md` |
 | `scripts/build-preview.py` | BACKEND | Typography section, model data, hover CSS |
 | `library/core.md` | UI | Typography rule, Phone step column, pre-flight line, Secondary hover rule |
 | `scripts/preview-props.js` | UI | Phone controls, live repaint, `phoneSample()` mirrors the type rows of `typography()` |
 
 ## 4. Decisions
 
-- **One shared default** — `DEFAULT_PHONE` and `DEFAULT_PHONE_BELOW` live in
-  `resolve.py` and are imported by apply and the preview.
+- **One shared default** — `DEFAULT_PHONE`, `DEFAULT_PHONE_BELOW` and the readable
+  limits live in `resolve.py` and are imported by apply and the preview.
 - **Phone is metadata on the step** — no new type tokens or HTML variants are
   created; the phone version reuses another step's metrics.
-- **The panel builds a missing Phone sample itself** — rows with one size stay
-  simple in the built page, and the panel adds the sample only when needed.
+- **Every step ships with both samples** — rows always use the two-sample
+  markup; the panel updates the Phone line and sample in place (UI4) instead of
+  adding or removing the row.
